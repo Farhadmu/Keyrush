@@ -350,7 +350,7 @@ export default function TypingEngine({
         </div>
 
         <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-center">
-          <div className="font-mono text-2xl font-black text-white">
+          <div className="font-mono text-2xl font-black text-text">
             {completedWords.length} / {words.length}
           </div>
           <div className="text-[11px] font-semibold tracking-wider text-text-muted uppercase">Words Done</div>
@@ -381,19 +381,19 @@ export default function TypingEngine({
                   } ${
                     hasError
                       ? 'bg-danger/25 border-danger text-danger shadow-danger/20 ring-2 ring-danger/40'
-                      : 'bg-primary/25 border-primary text-white shadow-primary/20 ring-2 ring-primary/40'
+                      : 'bg-primary/20 border-primary text-text shadow-primary/20 ring-2 ring-primary/40'
                   }`}
                 >
                   {word.split('').map((char, cIdx) => {
-                    let charClass = 'text-white/80';
+                    let charClass = 'text-text/80';
                     if (cIdx < currentInput.length) {
                       if (cIdx < (hasError ? firstErrorIndex : currentInput.length)) {
-                        charClass = 'text-emerald-400 font-black';
+                        charClass = 'text-emerald-500 font-black';
                       } else {
-                        charClass = 'text-danger font-black underline bg-danger/40 px-0.5 rounded';
+                        charClass = 'text-danger font-black underline bg-danger/25 px-0.5 rounded';
                       }
                     }
-                    return <span key={cIdx}>{char}</span>;
+                    return <span key={cIdx} className={charClass}>{char}</span>;
                   })}
                   {/* Show extra typed wrong characters if player over-typed */}
                   {currentInput.length > word.length && (
@@ -442,7 +442,7 @@ export default function TypingEngine({
             className={`w-full rounded-xl border px-4 py-3 sm:py-3.5 text-base sm:text-lg font-mono font-bold transition-all outline-none ${
               hasError
                 ? 'border-danger bg-danger/15 text-danger placeholder-danger/60 ring-2 ring-danger/40 animate-shake'
-                : 'border-primary/50 bg-surface-dark text-white placeholder-text-muted/50 focus:border-accent focus:ring-2 focus:ring-accent/30'
+                : 'border-primary/50 bg-surface-dark text-text placeholder-text-muted/50 focus:border-accent focus:ring-2 focus:ring-accent/30'
             } ${!raceStarted || disabled || isFinished ? 'opacity-50 cursor-not-allowed' : ''}`}
             autoComplete="off"
             autoCapitalize="off"

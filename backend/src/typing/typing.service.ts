@@ -114,40 +114,73 @@ export class TypingService implements OnModuleInit {
     return (input || '').normalize('NFC');
   }
 
-  generatePassage(language: string = 'EN', targetWords: number = 50): { title: string; content: string; wordCount: number; language: string; difficulty: string } {
+  generatePassage(
+    language: string = 'EN',
+    targetWords: number = 50,
+    difficulty: string = 'MEDIUM',
+  ): { title: string; content: string; wordCount: number; language: string; difficulty: string } {
     const isBn = language.toUpperCase() === 'BN';
-    const enSentences = [
-      'The cybernetic racing machines lined up along the starting grid with engines roaring.',
-      'Neon light reflected across the polished carbon fiber chassis of the high-speed vehicles.',
-      'Every keystroke transmitted electric impulse signals directly into the hyper-drive transmission.',
-      'Mastering keystroke rhythm and timing separates casual drivers from elite esports champions.',
-      'The digital track curved sharply through towering skyscrapers glowing under the midnight sky.',
-      'Nitro boosters ignited with a blast of plasma, propelling the racer past the competition.',
-      'Precision accuracy is the ultimate weapon on this circuit where split seconds dictate victory.',
-      'Advanced telemetry showed peak acceleration as the vehicle crossed the hundred mile threshold.',
-      'Crowds of spectators cheered from the holographic grandstands overlooking the finish arch.',
-      'The checkered flag waved in triumph as the champion racer sealed another legendary lap record.',
-      'Strategic typing discipline ensures that speed increases without sacrificing accuracy or control.',
-      'Downshifts and throttle control are synchronized flawlessly with rapid mechanical keystrokes.',
-      'Aerodynamic spoilers generated downforce to keep the vehicle stabilized through the neon hairpin.',
-      'Tactical racers monitor their streak meters closely to unleash continuous nitro propulsion.',
-      'The journey from a rookie driver to a grandmaster esports racer demands relentless dedication.'
-    ];
+    const normDiff = (difficulty || 'MEDIUM').toUpperCase();
+    const effectiveDiff = normDiff === 'HARD' ? 'ADVANCED' : normDiff;
 
-    const bnSentences = [
-      'পদ্মা মেঘনা যমুনা ও সুরমা নদীর কলতানে মুখরিত আমাদের এই রূপসী সোনার বাংলাদেশ।',
-      'সবুজ শ্যামল প্রান্তর আর সোনালী ধানের শীষে দখিনা বাতাসের মিষ্টি পরশ ছড়িয়ে পড়ে।',
-      'ডিজিটাল যুগে তরুণ প্রজন্মের মেধা ও উদ্ভাবনী শক্তি দেশকে বিশ্বমঞ্চে অনন্য উচ্চতায় পৌঁছে দিচ্ছে।',
-      'দ্রুত ও নির্ভুল টাইপিং দক্ষতা আজকের আধুনিক তথ্যপ্রযুক্তির যুগে এক অপরিহার্য শক্তি।',
-      'সাইবার স্পিডওয়েতে প্রতিটি নির্ভুল অক্ষরের ছোঁয়ায় গাড়ির গতি বিদ্যুৎ বেগে বৃদ্ধি পেতে থাকে।',
-      'পরিশ্রম, একাগ্রতা এবং নিয়মিত অনুশীলনই একজন সাধারণ প্রতিযোগী থেকে গ্র্যান্ডমাস্টার করে তোলে।',
-      'ঐতিহাসিক ভাষা আন্দোলনের রক্তস্নাত চেতনা আমাদের মাতৃভাষাকে বিশ্বদরবারে গৌরবান্বিত করেছে।',
-      'প্রযুক্তির নতুন দিগন্তে কৃত্রিম বুদ্ধিমত্তা ও মহাকাশ বিজ্ঞান মানবজাতিকে এগিয়ে নিয়ে চলেছে।',
-      'গতির লড়াইয়ে বিজয়ী হতে হলে ক্ষিপ্রতার সাথে সাথে নিখুঁত মনোযোগ বজায় রাখা আবশ্যক।',
-      'শেষ দাগ অতিক্রম করার মুহূর্তে বিজয়ীর আনন্দ পুরো রেসিং ট্র্যাকে এক উৎসবের আবহ তৈরি করে।'
-    ];
+    const enPools: Record<string, string[]> = {
+      EASY: [
+        'Fast hands and calm eyes win the sprint down the bright open road.',
+        'Keep your eyes on each clean word and let every tap stay smooth.',
+        'Blue lights glow on the track while cars glide toward the line.',
+        'Good focus builds real speed over time with steady daily typing.',
+        'Simple words let new drivers pick up pace and finish with high accuracy.',
+        'Stay cool on the straight track and tap each space right on beat.',
+        'Clean rhythm beats rushing when the green light drops on lap one.',
+        'Drive smooth through the open gate and hold your best pace to the end.',
+      ],
+      MEDIUM: [
+        'The cybernetic racing machines lined up along the starting grid with engines roaring.',
+        'Neon light reflected across the polished carbon fiber chassis of the high-speed vehicles.',
+        'Every keystroke transmitted electric impulse signals directly into the hyper-drive transmission.',
+        'Mastering keystroke rhythm and timing separates casual drivers from elite esports champions.',
+        'The digital track curved sharply through towering skyscrapers glowing under the midnight sky.',
+        'Nitro boosters ignited with a blast of plasma, propelling the racer past the competition.',
+        'Precision accuracy is the ultimate weapon on this circuit where split seconds dictate victory.',
+        'Crowds of spectators cheered from the holographic grandstands overlooking the finish arch.',
+      ],
+      ADVANCED: [
+        'Telemetry diagnostics synchronized sub-millisecond throttle modulation across carbon-kevlar aerodynamic diffusers.',
+        'High-frequency keystroke choreography demands uncompromising neuro-muscular calibration under extreme competitive pressure.',
+        'Electro-magnetic propulsion architectures leverage superconducting coils to sustain maximum velocity without thermal throttling.',
+        'Asymmetric turbo-charged manifolds stabilized traction telemetry throughout relentless hairpin deceleration sequences.',
+        'Algorithmic cadence verification detects micro-latency anomalies while preserving zero-compromise cryptographic race integrity.',
+        'Quantum-inspired predictive rendering computes dynamic slipstream trajectories across hyper-velocity circuit segments.',
+      ],
+    };
 
-    const pool = isBn ? bnSentences : enSentences;
+    const bnPools: Record<string, string[]> = {
+      EASY: [
+        'সবুজ মাঠে সোনার ধান দোলে আর পাখিরা আকাশে উড়ে যায়।',
+        'নদীর ধারে ছোট গ্রাম আর শান্ত বাতাসে মন ভরে যায়।',
+        'প্রতিদিন ভালো করে কাজ করলে হাতে দ্রুত গতি চলে আসে।',
+        'সহজ শব্দ দিয়ে শুরু করলে ভুল কমে আর আত্মবিশ্বাস বাড়ে।',
+        'সকালের আলোয় নীল আকাশ আর সবুজ গাছ খুব সুন্দর দেখায়।',
+        'ধীরে শুরু করে সঠিক বানান লিখলে গাড়ি দ্রুত এগিয়ে যাবে।',
+      ],
+      MEDIUM: [
+        'পদ্মা মেঘনা যমুনা ও সুরমা নদীর কলতানে মুখরিত আমাদের এই রূপসী বাংলা।',
+        'ডিজিটাল যুগে তরুণ প্রজন্মের মেধা ও উদ্ভাবনী শক্তি দেশকে এগিয়ে নিচ্ছে।',
+        'দ্রুত ও নির্ভুল টাইপিং দক্ষতা আধুনিক তথ্যপ্রযুক্তির যুগে এক বড় শক্তি।',
+        'সাইবার স্পিডওয়েতে প্রতিটি নির্ভুল অক্ষরের ছোঁয়ায় গাড়ির গতি বাড়তে থাকে।',
+        'পরিশ্রম, একাগ্রতা এবং নিয়মিত অনুশীলনই একজন খেলোয়াড়কে চ্যাম্পিয়ন করে তোলে।',
+        'গতির লড়াইয়ে বিজয়ী হতে হলে ক্ষিপ্রতার সাথে নিখুঁত মনোযোগ ধরে রাখা জরুরি।',
+      ],
+      ADVANCED: [
+        'উচ্চগতিসম্পন্ন প্রযুক্তিনির্ভর প্রতিযোগিতায় নির্ভুলতা, ছন্দবদ্ধতা এবং তাৎক্ষণিক একাগ্রতার সমন্বয় অপরিহার্য।',
+        'মহাকাশ গবেষণা, কৃত্রিম বুদ্ধিমত্তা ও কোয়ান্টাম কম্পিউটিংয়ের উদ্ভাবন বিশ্বব্যবস্থায় অভূতপূর্ব পরিবর্তন আনছে।',
+        'অবিরাম অধ্যবসায় ও সুশৃঙ্খল অনুশীলনের মাধ্যমে জটিল যুক্তাক্ষর ও দীর্ঘ বাক্য নির্ভুলভাবে সম্পন্ন করা সম্ভব।',
+        'আন্তর্জাতিক মানদণ্ডে প্রতিটি শব্দ ধারাবাহিকভাবে নির্ভুল টাইপ করলেই কেবল গতিবেগ সর্বোচ্চ পর্যায়ে পৌঁছায়।',
+      ],
+    };
+
+    const poolGroup = isBn ? bnPools : enPools;
+    const pool = poolGroup[effectiveDiff] || poolGroup.MEDIUM;
     let assembled = '';
     let currentWords = 0;
     let index = Math.floor(Math.random() * pool.length);
@@ -165,48 +198,59 @@ export class TypingService implements OnModuleInit {
     const finalContent = finalWords.join(' ');
     const count = finalWords.length;
 
-    const diff = count <= 35 ? 'EASY' : count <= 75 ? 'MEDIUM' : count <= 150 ? 'ADVANCED' : 'EXPERT';
     const titlesEn = ['Neon Velocity Circuit', 'Cyber Grand Prix', 'Quantum Horizon', 'Apex Hyperdrive', 'Endurance Cup'];
     const titlesBn = ['রূপসী বাঙলা সার্কিট', 'সাইবার স্পিড গ্রাঁ প্রি', 'ডিজিটাল বিপ্লব ট্র‍্যাক', 'মহাকাশ অভিযান কাপ'];
 
-    const title = isBn 
-      ? titlesBn[Math.floor(Math.random() * titlesBn.length)] 
+    const title = isBn
+      ? titlesBn[Math.floor(Math.random() * titlesBn.length)]
       : titlesEn[Math.floor(Math.random() * titlesEn.length)];
 
     return {
-      title: `${title} (${count} Words)`,
+      title: `${title} • ${effectiveDiff} (${count} Words)`,
       content: finalContent,
       wordCount: count,
       language: language.toUpperCase(),
-      difficulty: diff,
+      difficulty: effectiveDiff,
     };
   }
 
   async getRandomPassage(language: string = 'EN', difficulty?: string, targetWords?: number): Promise<TypingPassageDocument | any> {
     const lang = language.toUpperCase();
+    const normalizedDiff = difficulty ? (difficulty.toUpperCase() === 'HARD' ? 'ADVANCED' : difficulty.toUpperCase()) : undefined;
 
     if (targetWords && targetWords > 0) {
       try {
-        const q = this.passageModel.findOne({
+        const matchQuery: any = {
           language: lang,
-          wordCount: { $gte: targetWords - 10, $lte: targetWords + 10 },
-        });
-        const matched = typeof (q as any)?.exec === 'function' ? await (q as any).exec() : await q;
-        if (matched && matched.content) return matched;
+          wordCount: { $gte: Math.max(10, targetWords - 6), $lte: targetWords + 6 },
+        };
+        if (normalizedDiff) matchQuery.difficulty = normalizedDiff;
 
-        const generated = this.generatePassage(lang, targetWords);
-        const saved = await this.passageModel.create({
-          title: generated.title,
-          content: generated.content,
-          language: generated.language,
-          difficulty: generated.difficulty,
-          wordCount: generated.wordCount,
-          category: 'CUSTOM',
-          isPublic: true,
-        });
-        return saved;
+        const count = this.passageModel.countDocuments ? await this.passageModel.countDocuments(matchQuery) : 0;
+        if (count > 0) {
+          const q = this.passageModel.findOne(matchQuery);
+          const skipped = q && typeof (q as any).skip === 'function' ? (q as any).skip(Math.floor(Math.random() * count)) : q;
+          const matched = typeof (skipped as any)?.exec === 'function' ? await (skipped as any).exec() : await skipped;
+          if (matched && matched.content) return matched;
+        }
+
+        const generated = this.generatePassage(lang, targetWords, normalizedDiff || 'MEDIUM');
+        try {
+          const saved = await this.passageModel.create({
+            title: generated.title,
+            content: generated.content,
+            language: generated.language,
+            difficulty: generated.difficulty,
+            wordCount: generated.wordCount,
+            category: 'DYNAMIC',
+            isPublic: true,
+          });
+          return saved;
+        } catch {
+          return { _id: 'gen_' + Date.now(), ...generated };
+        }
       } catch {
-        const gen = this.generatePassage(lang, targetWords);
+        const gen = this.generatePassage(lang, targetWords, normalizedDiff || 'MEDIUM');
         return {
           _id: 'gen_' + Date.now(),
           ...gen,
@@ -215,13 +259,15 @@ export class TypingService implements OnModuleInit {
     }
 
     const query: any = { language: lang };
-    if (difficulty) query.difficulty = difficulty.toUpperCase();
+    if (normalizedDiff) query.difficulty = normalizedDiff;
 
     try {
       const count = await this.passageModel.countDocuments(query);
       if (!count || count === 0) {
         const defaultDoc = this.passageModel.findOne(query) || this.passageModel.findOne();
-        return typeof (defaultDoc as any)?.exec === 'function' ? await (defaultDoc as any).exec() : defaultDoc;
+        const found = typeof (defaultDoc as any)?.exec === 'function' ? await (defaultDoc as any).exec() : defaultDoc;
+        if (found) return found;
+        return { _id: 'gen_' + Date.now(), ...this.generatePassage(lang, 35, normalizedDiff || 'MEDIUM') };
       }
       const random = Math.floor(Math.random() * count);
       const queryBuilder = this.passageModel.findOne(query);
@@ -233,10 +279,7 @@ export class TypingService implements OnModuleInit {
     } catch {
       return {
         _id: 'default_pass_1',
-        title: 'Cyber Velocity',
-        content: 'Accelerate through the digital highway of the typing grid at maximum speed.',
-        wordCount: 12,
-        language: lang,
+        ...this.generatePassage(lang, 35, normalizedDiff || 'MEDIUM'),
       } as any;
     }
   }

@@ -95,12 +95,12 @@ export default function GaragePage() {
       <div className="border-b border-white/10 bg-surface/60 backdrop-blur-xl sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center space-x-4">
-            <Link href="/" className="font-display font-black text-xl tracking-wider text-white flex items-center space-x-2">
+            <Link href="/" className="font-display font-black text-xl tracking-wider text-text flex items-center space-x-2">
               <span className="text-primary font-mono">&gt;</span>
-              <span>KEYRUSH<span className="text-accent">2.0</span></span>
+              <span>KEYRUSH<span className="text-accent">3.0</span></span>
             </Link>
-            <span className="text-white/20">/</span>
-            <div className="flex items-center space-x-2 text-sm font-semibold text-white">
+            <span className="text-text-dim">/</span>
+            <div className="flex items-center space-x-2 text-sm font-semibold text-text">
               <Car className="w-4 h-4 text-accent" />
               <span>3D Vehicle Workshop</span>
             </div>
@@ -111,7 +111,7 @@ export default function GaragePage() {
             <div className="hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-surface-dark border border-white/5 text-xs">
               <Trophy className="w-3.5 h-3.5 text-warning" />
               <span className="text-text-muted">Rating:</span>
-              <span className="font-mono font-bold text-white">{userStats.eloRating}</span>
+              <span className="font-mono font-bold text-text">{userStats.eloRating}</span>
               <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary font-mono text-[10px] font-bold">
                 {userStats.eloTier}
               </span>
@@ -154,10 +154,10 @@ export default function GaragePage() {
             />
 
             {/* Vehicle Fleet Selector */}
-            <div className="rounded-2xl border border-white/10 bg-surface/80 p-5 shadow-xl">
+            <div className="rounded-2xl border border-white/10 bg-surface/80 p-5 shadow-xl action-stripe-top relative overflow-hidden">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-base font-display font-bold text-white flex items-center space-x-2">
+                  <h3 className="text-base font-display font-bold text-text flex items-center space-x-2">
                     <Car className="w-4 h-4 text-accent" />
                     <span>Esports Vehicle Roster</span>
                   </h3>
@@ -208,7 +208,7 @@ export default function GaragePage() {
 
                       {/* Car Name & Specs */}
                       <div>
-                        <h4 className="font-display font-bold text-white text-sm group-hover:text-accent transition">
+                        <h4 className="font-display font-bold text-text text-sm group-hover:text-accent transition">
                           {c.name}
                         </h4>
                         <div className="flex items-center space-x-3 mt-2 text-[11px] font-mono text-text-muted">

@@ -116,7 +116,7 @@ export default function LeaderboardPage() {
                     <td className="px-6 py-4 text-text-muted font-mono">{player.country || 'BD'}</td>
                     {category === 'RANKED' && (
                       <td className="px-6 py-4 text-center font-mono font-bold">
-                        <span className="text-white mr-1.5">{player.eloRating || 1000}</span>
+                        <span className="text-text mr-1.5">{player.eloRating || 1000}</span>
                         <span className="px-1.5 py-0.5 rounded text-[10px] bg-primary/20 text-primary border border-primary/30">
                           {player.eloTier || 'BRONZE'}
                         </span>

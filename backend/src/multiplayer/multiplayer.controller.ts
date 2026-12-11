@@ -72,6 +72,7 @@ export class MultiplayerController {
       difficulty?: string;
       wordCount?: number;
       trackTheme?: string;
+      customPassageContent?: string;
     },
   ) {
     const room = await this.roomManager.createRoom(
@@ -107,6 +108,7 @@ export class MultiplayerController {
       trackTheme?: string;
       isPrivate?: boolean;
       regeneratePassage?: boolean;
+      customPassageContent?: string;
     },
   ) {
     const room = await this.roomManager.updateRoomSettings(id, user.userId, body);

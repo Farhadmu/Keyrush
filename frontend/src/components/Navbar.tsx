@@ -26,6 +26,8 @@ import {
   Layers,
   Search,
   Command,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -34,11 +36,29 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [notificationCenterOpen, setNotificationCenterOpen] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   useEffect(() => {
     setUser(getCurrentUser());
     setMobileMenuOpen(false);
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('keyrush_theme');
+      const resolved = saved === 'light' ? 'light' : 'dark';
+      setTheme(resolved);
+      document.documentElement.classList.remove('light', 'dark');
+      document.documentElement.classList.add(resolved);
+    }
   }, [pathname]);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('keyrush_theme', next);
+      document.documentElement.classList.remove('light', 'dark');
+      document.documentElement.classList.add(next);
+    }
+  };
 
   const handleLogout = () => {
     clearAuthSession();
@@ -120,6 +140,27 @@ export default function Navbar() {
             <kbd className="px-1.5 py-0.5 rounded bg-surface-light text-[9px] font-mono text-text-muted border border-white/10">
               ⌘K
             </kbd>
+          </button>
+
+          {/* Light / Dark Theme Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex items-center space-x-1.5 px-2.5 py-2 rounded-lg border border-white/10 bg-surface text-text-muted hover:text-accent hover:border-accent/40 transition-all text-xs font-mono font-bold"
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label="Toggle Light or Dark Mode"
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="h-4 w-4 text-amber-400" />
+                <span className="hidden xl:inline">Light</span>
+              </>
+            ) : (
+              <>
+                <Moon className="h-4 w-4 text-primary" />
+                <span className="hidden xl:inline">Dark</span>
+              </>
+            )}
           </button>
 
           {/* Real-time Notification Bell */}

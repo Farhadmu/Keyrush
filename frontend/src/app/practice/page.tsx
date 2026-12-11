@@ -63,11 +63,14 @@ function generateBotRoster(
   playerUsername: string,
   playerCarId: string,
   playerSlot: number = 1,
+  difficulty: string = 'MEDIUM',
 ): (RacerVisualState & { targetWpm: number })[] {
+  const safeCount = Math.max(2, Math.min(10, count));
   const list: (RacerVisualState & { targetWpm: number })[] = [];
-  const targetSlot = Math.max(1, Math.min(count, playerSlot));
+  const targetSlot = Math.max(1, Math.min(safeCount, playerSlot));
+  const diff = (difficulty || 'MEDIUM').toUpperCase();
 
-  for (let slot = 1; slot <= count; slot++) {
+  for (let slot = 1; slot <= safeCount; slot++) {
     if (slot === targetSlot) {
       list.push({
         userId: 'player_me',
@@ -88,16 +91,19 @@ function generateBotRoster(
       const botName = `${BOT_NAME_PREFIXES[pIndex]}${BOT_NAME_SUFFIXES[sIndex]} #${slot} [AI]`;
       const carId = VEHICLE_CLASSES[botIdx % VEHICLE_CLASSES.length].id;
 
-      let targetWpm: number;
-      if (botIdx <= Math.max(1, Math.round(count * 0.05))) {
-        targetWpm = 90 + Math.floor(Math.random() * 25);
-      } else if (botIdx <= Math.max(2, Math.round(count * 0.3))) {
-        targetWpm = 70 + Math.floor(Math.random() * 20);
-      } else if (botIdx <= Math.max(3, Math.round(count * 0.7))) {
-        targetWpm = 55 + Math.floor(Math.random() * 15);
-      } else {
-        targetWpm = 38 + Math.floor(Math.random() * 17);
+      // Difficulty-calibrated AI speed bands
+      let minWpm = 45;
+      let spanWpm = 22;
+      if (diff === 'EASY') {
+        minWpm = 22;
+        spanWpm = 16; // 22-38 WPM: beginner friendly
+      } else if (diff === 'ADVANCED' || diff === 'HARD') {
+        minWpm = 74;
+        spanWpm = 32; // 74-106 WPM: competitive pro challenge
       }
+
+      const tierRatio = (safeCount - ((botIdx - 1) % safeCount)) / safeCount;
+      const targetWpm = Math.round(minWpm + tierRatio * spanWpm + Math.random() * 4);
 
       list.push({
         userId: `bot_${slot}`,
@@ -124,8 +130,10 @@ export default function PracticePage() {
   const [language, setLanguage] = useState<'EN' | 'BN'>('EN');
   const [difficulty, setDifficulty] = useState<string>('MEDIUM');
   const [targetWordCount, setTargetWordCount] = useState<number>(50);
-  const [customWordsInput, setCustomWordsInput] = useState<string>('50');
+  const [customPassageText, setCustomPassageText] = useState<string>('');
+  const [customNotice, setCustomNotice] = useState<string | null>(null);
   const [showCustomWords, setShowCustomWords] = useState<boolean>(false);
+  const [isCustomPassage, setIsCustomPassage] = useState<boolean>(false);
 
   const [gridSize, setGridSize] = useState<number>(4);
   const [customGridInput, setCustomGridInput] = useState<string>('4');
@@ -164,7 +172,7 @@ export default function PracticePage() {
   const countdownTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const [racers, setRacers] = useState<(RacerVisualState & { targetWpm: number })[]>(() =>
-    generateBotRoster(4, 'You', 'car_cyber_phantom', 1),
+    generateBotRoster(4, 'You', 'car_cyber_phantom', 1, 'MEDIUM'),
   );
 
   useEffect(() => {
@@ -189,35 +197,58 @@ export default function PracticePage() {
 
   useEffect(() => {
     if (phase === 'SETUP') {
-      setRacers(generateBotRoster(gridSize, playerName, playerCar, playerStartingSlot));
+      setRacers(generateBotRoster(gridSize, playerName, playerCar, playerStartingSlot, difficulty));
     }
-  }, [gridSize, playerName, playerCar, playerStartingSlot, phase]);
+  }, [gridSize, playerName, playerCar, playerStartingSlot, difficulty, phase]);
 
-  const generateLocalPassage = (lang: string, targetWords: number): string => {
+  const generateLocalPassage = (lang: string, targetWords: number, diff: string = difficulty): string => {
     const isBn = lang.toUpperCase() === 'BN';
-    const enSentences = [
-      'The cybernetic racing machines lined up along the starting grid with engines roaring.',
-      'Neon light reflected across the polished carbon fiber chassis of the high-speed vehicles.',
-      'Every keystroke transmitted electric impulse signals directly into the hyper-drive transmission.',
-      'Mastering keystroke rhythm and timing separates casual drivers from elite esports champions.',
-      'The digital track curved sharply through towering skyscrapers glowing under the midnight sky.',
-      'Nitro boosters ignited with a blast of plasma, propelling the racer past the competition.',
-      'Precision accuracy is the ultimate weapon on this circuit where split seconds dictate victory.',
-      'Advanced telemetry showed peak acceleration as the vehicle crossed the hundred mile threshold.',
-      'Crowds of spectators cheered from the holographic grandstands overlooking the finish arch.',
-      'The checkered flag waved in triumph as the champion racer sealed another legendary lap record.',
-    ];
-    const bnSentences = [
-      'পদ্মা মেঘনা যমুনা ও সুরমা নদীর কলতানে মুখরিত আমাদের এই রূপসী সোনার বাংলাদেশ।',
-      'সবুজ শ্যামল প্রান্তর আর সোনালী ধানের শীষে দখিনা বাতাসের মিষ্টি পরশ ছড়িয়ে পড়ে।',
-      'ডিজিটাল যুগে তরুণ প্রজন্মের মেধা ও উদ্ভাবনী শক্তি দেশকে বিশ্বমঞ্চে অনন্য উচ্চতায় পৌঁছে দিচ্ছে।',
-      'দ্রুত ও নির্ভুল টাইপিং দক্ষতা আজকের আধুনিক তথ্যপ্রযুক্তির যুগে এক অপরিহার্য শক্তি।',
-      'সাইবার স্পিডওয়েতে প্রতিটি নির্ভুল অক্ষরের ছোঁয়ায় গাড়ির গতি বিদ্যুৎ বেগে বৃদ্ধি পেতে থাকে।',
-      'পরিশ্রম, একাগ্রতা এবং নিয়মিত অনুশীলনই একজন সাধারণ প্রতিযোগী থেকে গ্র্যান্ডমাস্টার করে তোলে।',
-      'ঐতিহাসিক ভাষা আন্দোলনের রক্তস্নাত চেতনা আমাদের মাতৃভাষাকে বিশ্বদরবারে গৌরবান্বিত করেছে।',
-      'গতির লড়াইয়ে বিজয়ী হতে হলে ক্ষিপ্রতার সাথে সাথে নিখুঁত মনোযোগ বজায় রাখা আবশ্যক।',
-    ];
-    const pool = isBn ? bnSentences : enSentences;
+    const normDiff = (diff || 'MEDIUM').toUpperCase();
+    const enPools: Record<string, string[]> = {
+      EASY: [
+        'Fast hands and calm eyes win the sprint down the bright open road.',
+        'Keep your eyes on each clean word and let every tap stay smooth.',
+        'Blue lights glow on the track while cars glide toward the line.',
+        'Good focus builds real speed over time with steady daily typing.',
+        'Simple words let new drivers pick up pace and finish with high accuracy.',
+        'Stay cool on the straight track and tap each space right on beat.',
+      ],
+      MEDIUM: [
+        'The cybernetic racing machines lined up along the starting grid with engines roaring.',
+        'Neon light reflected across the polished carbon fiber chassis of the high-speed vehicles.',
+        'Every keystroke transmitted electric impulse signals directly into the hyper-drive transmission.',
+        'Mastering keystroke rhythm and timing separates casual drivers from elite esports champions.',
+        'Nitro boosters ignited with a blast of plasma, propelling the racer past the competition.',
+        'Precision accuracy is the ultimate weapon on this circuit where split seconds dictate victory.',
+      ],
+      ADVANCED: [
+        'Telemetry diagnostics synchronized sub-millisecond throttle modulation across carbon-kevlar aerodynamic diffusers.',
+        'High-frequency keystroke choreography demands uncompromising neuro-muscular calibration under extreme competitive pressure.',
+        'Electro-magnetic propulsion architectures leverage superconducting coils to sustain maximum velocity without thermal throttling.',
+        'Asymmetric turbo-charged manifolds stabilized traction telemetry throughout relentless hairpin deceleration sequences.',
+      ],
+    };
+    const bnPools: Record<string, string[]> = {
+      EASY: [
+        'সবুজ মাঠে সোনার ধান দোলে আর পাখিরা আকাশে উড়ে যায়।',
+        'নদীর ধারে ছোট গ্রাম আর শান্ত বাতাসে মন ভরে যায়।',
+        'প্রতিদিন ভালো করে কাজ করলে হাতে দ্রুত গতি চলে আসে।',
+        'সহজ শব্দ দিয়ে শুরু করলে ভুল কমে আর আত্মবিশ্বাস বাড়ে।',
+      ],
+      MEDIUM: [
+        'পদ্মা মেঘনা যমুনা ও সুরমা নদীর কলতানে মুখরিত আমাদের এই রূপসী বাংলা।',
+        'ডিজিটাল যুগে তরুণ প্রজন্মের মেধা ও উদ্ভাবনী শক্তি দেশকে এগিয়ে নিচ্ছে।',
+        'দ্রুত ও নির্ভুল টাইপিং দক্ষতা আধুনিক তথ্যপ্রযুক্তির যুগে এক বড় শক্তি।',
+        'সাইবার স্পিডওয়েতে প্রতিটি নির্ভুল অক্ষরের ছোঁয়ায় গাড়ির গতি বাড়তে থাকে।',
+      ],
+      ADVANCED: [
+        'উচ্চগতিসম্পন্ন প্রযুক্তিনির্ভর প্রতিযোগিতায় নির্ভুলতা, ছন্দবদ্ধতা এবং তাৎক্ষণিক একাগ্রতার সমন্বয় অপরিহার্য।',
+        'মহাকাশ গবেষণা, কৃত্রিম বুদ্ধিমত্তা ও কোয়ান্টাম কম্পিউটিংয়ের উদ্ভাবন বিশ্বব্যবস্থায় অভূতপূর্ব পরিবর্তন আনছে।',
+        'অবিরাম অধ্যবসায় ও সুশৃঙ্খল অনুশীলনের মাধ্যমে জটিল যুক্তাক্ষর ও দীর্ঘ বাক্য নির্ভুলভাবে সম্পন্ন করা সম্ভব।',
+      ],
+    };
+    const poolGroup = isBn ? bnPools : enPools;
+    const pool = poolGroup[normDiff] || poolGroup.MEDIUM;
     let assembled = '';
     let count = 0;
     let idx = 0;
@@ -231,15 +262,36 @@ export default function PracticePage() {
     return assembled.trim().split(/\s+/).slice(0, Math.max(10, targetWords)).join(' ');
   };
 
+  const applyCustomPassage = () => {
+    const cleaned = customPassageText.normalize('NFC').trim().replace(/\s+/g, ' ');
+    const words = cleaned ? cleaned.split(' ').filter(Boolean) : [];
+    if (words.length < 3) {
+      setCustomNotice('Please enter or paste at least 3 words for your custom race.');
+      return;
+    }
+    setCustomNotice(`Custom text active (${words.length} words) — ready to race!`);
+    setIsCustomPassage(true);
+    setTargetWordCount(words.length);
+    setPassage({
+      id: 'custom_' + Date.now(),
+      title: `Custom Practice Text (${words.length} Words)`,
+      content: cleaned,
+      language,
+      wordCount: words.length,
+    });
+  };
+
   const loadPassage = async (lang: string = language, diff: string = difficulty, words: number = targetWordCount) => {
     if (phase === 'ARENA') return;
+    setIsCustomPassage(false);
+    setCustomNotice(null);
     setIsLoadingPassage(true);
     try {
       const data = await api.getRandomPassage(lang, diff, words);
       if (data && data.content) {
         setPassage({
           id: (data as any)._id || 'p_' + Date.now(),
-          title: data.title || `${words} Words Circuit`,
+          title: data.title || `${words} Words Circuit (${diff})`,
           content: data.content,
           language: data.language || lang,
           wordCount: data.wordCount || data.content.trim().split(/\s+/).length,
@@ -247,11 +299,11 @@ export default function PracticePage() {
       }
     } catch {
       const fallbackTitle =
-        lang === 'BN' ? `রূপসী বাঙলা সার্কিট (${words} Words)` : `Neon Velocity Circuit (${words} Words)`;
+        lang === 'BN' ? `রূপসী বাঙলা সার্কিট • ${diff} (${words} Words)` : `Neon Velocity Circuit • ${diff} (${words} Words)`;
       setPassage({
         id: 'p_local_' + Date.now(),
         title: fallbackTitle,
-        content: generateLocalPassage(lang, words),
+        content: generateLocalPassage(lang, words, diff),
         language: lang,
         wordCount: words,
       });
@@ -271,7 +323,7 @@ export default function PracticePage() {
     setFinishers([]);
     finishersRef.current = [];
     lastKeystrokeTimeRef.current = 0;
-    setRacers(generateBotRoster(gridSize, playerName, playerCar, playerStartingSlot));
+    setRacers(generateBotRoster(gridSize, playerName, playerCar, playerStartingSlot, difficulty));
     setPhase('SETUP');
   };
 
@@ -282,7 +334,7 @@ export default function PracticePage() {
     setFinishers([]);
     finishersRef.current = [];
     lastKeystrokeTimeRef.current = 0;
-    setRacers(generateBotRoster(gridSize, playerName, playerCar, playerStartingSlot));
+    setRacers(generateBotRoster(gridSize, playerName, playerCar, playerStartingSlot, difficulty));
 
     // Enter distraction-free Arena screen immediately
     setPhase('ARENA');
@@ -544,13 +596,13 @@ export default function PracticePage() {
   if (phase === 'RESULT' && results) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
-        <div className="glass-panel rounded-3xl border border-primary/40 bg-surface-dark/95 p-6 sm:p-10 text-center shadow-2xl space-y-6">
+        <div className="glass-panel action-stripe-top rounded-3xl border border-primary/40 bg-surface-dark/95 p-6 sm:p-10 text-center shadow-2xl space-y-6">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/20 text-primary">
             <Trophy className="h-8 w-8 text-warning" />
           </div>
 
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-black text-white">
+            <h1 className="font-display text-2xl sm:text-3xl font-black text-text">
               {results.won
                 ? `🏆 1ST PLACE CHAMPION! (Beat ${results.totalRacers - 1} Racers)`
                 : `FINISHED RANK #${results.rank} OF ${results.totalRacers}`}
@@ -571,7 +623,7 @@ export default function PracticePage() {
               <div className="text-[11px] uppercase font-bold text-text-muted mt-1">Accuracy</div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-surface p-4">
-              <div className="font-mono text-3xl font-black text-white">
+              <div className="font-mono text-3xl font-black text-text">
                 #{results.rank} <span className="text-sm text-text-muted">/ {results.totalRacers}</span>
               </div>
               <div className="text-[11px] uppercase font-bold text-text-muted mt-1">Rank</div>
@@ -658,14 +710,14 @@ export default function PracticePage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       {/* Top Header Strip */}
-      <div className="glass-panel rounded-3xl border border-white/10 bg-gradient-to-r from-surface via-surface-dark to-background p-6 sm:p-8 shadow-2xl">
+      <div className="glass-panel action-stripe-top rounded-3xl border border-white/10 bg-gradient-to-r from-surface via-surface-dark to-background p-6 sm:p-8 shadow-2xl">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center space-x-2 rounded-full bg-accent/10 border border-accent/30 px-3 py-1 text-[11px] font-mono font-bold text-accent">
               <Sliders className="h-3.5 w-3.5" />
               <span>STEP 1 • PRE-RACE SETUP</span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-black text-white flex items-center space-x-2.5">
+            <h1 className="font-display text-2xl sm:text-3xl font-black text-text flex items-center space-x-2.5">
               <Zap className="h-6 w-6 text-accent" />
               <span>Practice Room Configurator</span>
             </h1>
@@ -676,10 +728,13 @@ export default function PracticePage() {
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
             <span className="rounded-xl border border-white/10 bg-surface-dark px-3 py-1.5 text-text-muted">
-              Lang: <strong className="text-white">{language}</strong>
+              Lang: <strong className="text-text">{language}</strong>
             </span>
             <span className="rounded-xl border border-white/10 bg-surface-dark px-3 py-1.5 text-text-muted">
-              Length: <strong className="text-accent">{targetWordCount}w</strong>
+              Mode: <strong className="text-amber-400">{difficulty === 'ADVANCED' ? 'HARD' : difficulty}</strong>
+            </span>
+            <span className="rounded-xl border border-white/10 bg-surface-dark px-3 py-1.5 text-text-muted">
+              {isCustomPassage ? 'Custom' : 'Length'}: <strong className="text-accent">{targetWordCount}w</strong>
             </span>
             <span className="rounded-xl border border-white/10 bg-surface-dark px-3 py-1.5 text-text-muted">
               Grid: <strong className="text-emerald-400">{gridSize} Cars</strong>
@@ -699,7 +754,7 @@ export default function PracticePage() {
                 <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/20 font-mono text-xs font-black text-primary">
                   01
                 </span>
-                <h2 className="font-display text-base font-bold text-white">Typing Language & Passage</h2>
+                <h2 className="font-display text-base font-bold text-text">Typing Language & Passage</h2>
               </div>
               <Globe className="h-4 w-4 text-accent" />
             </div>
@@ -720,7 +775,9 @@ export default function PracticePage() {
                       type="button"
                       onClick={() => {
                         setLanguage(item.code);
-                        loadPassage(item.code, difficulty, targetWordCount);
+                        if (!isCustomPassage) {
+                          loadPassage(item.code, difficulty, targetWordCount);
+                        }
                       }}
                       className={`rounded-xl border p-3 text-left transition-all ${
                         language === item.code
@@ -729,7 +786,7 @@ export default function PracticePage() {
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className={`text-xs font-bold ${language === item.code ? 'text-white' : 'text-text-muted'}`}>
+                        <span className={`text-xs font-bold ${language === item.code ? 'text-text' : 'text-text-muted'}`}>
                           {item.label}
                         </span>
                         {language === item.code && <Check className="h-3.5 w-3.5 text-primary" />}
@@ -740,11 +797,16 @@ export default function PracticePage() {
                 </div>
               </div>
 
-              {/* Difficulty Pills */}
+              {/* Difficulty Pills (controls both Passage complexity & AI Bot speed) */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-text-muted uppercase tracking-wider font-mono block">
-                  Passage Difficulty
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-text-muted uppercase tracking-wider font-mono block">
+                    Difficulty & AI Bot Speed
+                  </label>
+                  <span className="text-[10px] font-mono text-accent">
+                    {difficulty === 'EASY' ? '22–38 WPM' : difficulty === 'MEDIUM' ? '46–68 WPM' : '74–106 WPM'}
+                  </span>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { id: 'EASY', label: 'Easy', color: 'text-emerald-400 border-emerald-500/50 bg-emerald-500/15' },
@@ -756,12 +818,14 @@ export default function PracticePage() {
                       type="button"
                       onClick={() => {
                         setDifficulty(d.id);
-                        loadPassage(language, d.id, targetWordCount);
+                        if (!isCustomPassage) {
+                          loadPassage(language, d.id, targetWordCount);
+                        }
                       }}
                       className={`rounded-xl border py-3 px-2 text-xs font-bold transition-all ${
                         difficulty === d.id
                           ? d.color
-                          : 'border-white/10 bg-surface-dark/70 text-text-muted hover:text-white'
+                          : 'border-white/10 bg-surface-dark/70 text-text-muted hover:text-text'
                       }`}
                     >
                       {d.label}
@@ -771,14 +835,16 @@ export default function PracticePage() {
               </div>
             </div>
 
-            {/* Word Count */}
-            <div className="space-y-2">
+            {/* Word Count & Custom Text Mode */}
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-mono font-bold text-text-muted uppercase tracking-wider flex items-center space-x-1.5">
                   <FileText className="h-3.5 w-3.5 text-accent" />
-                  <span>Passage Word Count</span>
+                  <span>Passage Word Count or Custom Text</span>
                 </span>
-                <span className="font-mono text-emerald-400 font-bold">Target: {targetWordCount} Words</span>
+                <span className="font-mono text-emerald-400 font-bold">
+                  {isCustomPassage ? `Custom: ${targetWordCount} Words` : `Target: ${targetWordCount} Words`}
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -792,9 +858,9 @@ export default function PracticePage() {
                       loadPassage(language, difficulty, words);
                     }}
                     className={`flex-1 min-w-[54px] py-2 rounded-xl text-xs font-mono font-bold transition border ${
-                      targetWordCount === words && !showCustomWords
+                      targetWordCount === words && !showCustomWords && !isCustomPassage
                         ? 'bg-accent/20 border-accent text-accent'
-                        : 'bg-surface-dark border-white/10 text-text-muted hover:text-white'
+                        : 'bg-surface-dark border-white/10 text-text-muted hover:text-text'
                     }`}
                   >
                     {words}w
@@ -803,39 +869,61 @@ export default function PracticePage() {
                 <button
                   type="button"
                   onClick={() => setShowCustomWords(!showCustomWords)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border ${
-                    showCustomWords
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                    showCustomWords || isCustomPassage
                       ? 'bg-accent/20 border-accent text-accent'
-                      : 'bg-surface-dark border-white/10 text-text-muted hover:text-white'
+                      : 'bg-surface-dark border-white/10 text-text-muted hover:text-text'
                   }`}
                 >
-                  Custom
+                  Custom Text
                 </button>
               </div>
 
               {showCustomWords && (
-                <div className="flex items-center space-x-2 pt-1">
-                  <input
-                    type="number"
-                    min="15"
-                    max="400"
-                    value={customWordsInput}
-                    onChange={(e) => setCustomWordsInput(e.target.value)}
-                    className="w-28 rounded-xl bg-surface-dark border border-white/10 px-3 py-1.5 text-xs font-mono text-white"
+                <div className="rounded-xl border border-accent/30 bg-surface-dark/95 p-4 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-mono font-bold text-accent">
+                      Paste or Type Your Own Words
+                    </span>
+                    <span className="font-mono text-text-muted">
+                      {customPassageText.trim() ? customPassageText.trim().split(/\s+/).filter(Boolean).length : 0} words
+                    </span>
+                  </div>
+                  <textarea
+                    rows={4}
+                    value={customPassageText}
+                    onChange={(e) => setCustomPassageText(e.target.value)}
+                    placeholder="Paste any paragraph, code snippet, Bangla/English text, or type your own words here (minimum 3 words)..."
+                    className="w-full rounded-xl border border-white/10 bg-surface px-3.5 py-2.5 text-xs font-mono text-text placeholder:text-text-dim focus:border-accent focus:outline-none"
                   />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const parsed = parseInt(customWordsInput, 10);
-                      if (parsed >= 15 && parsed <= 400) {
-                        setTargetWordCount(parsed);
-                        loadPassage(language, difficulty, parsed);
-                      }
-                    }}
-                    className="px-3.5 py-1.5 rounded-xl bg-accent text-black text-xs font-bold"
-                  >
-                    Apply Words
-                  </button>
+                  {customNotice && (
+                    <div className="text-[11px] font-mono text-emerald-400 font-semibold">{customNotice}</div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                      <button
+                        type="button"
+                        onClick={applyCustomPassage}
+                        className="px-4 py-2 rounded-xl bg-accent text-black text-xs font-black uppercase tracking-wider hover:opacity-90 transition"
+                      >
+                        Apply Custom Text
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCustomPassageText('');
+                          setCustomNotice(null);
+                          setIsCustomPassage(false);
+                        }}
+                        className="px-3 py-2 rounded-xl border border-white/10 bg-surface text-xs font-semibold text-text-muted hover:text-text"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                    <span className="text-[10px] font-mono text-text-dim">
+                      Race will run directly on the exact words you apply above.
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
@@ -844,41 +932,43 @@ export default function PracticePage() {
             <div className="rounded-xl border border-white/10 bg-surface-dark/90 p-4 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-accent font-mono">{passage.title}</span>
-                <button
-                  type="button"
-                  disabled={isLoadingPassage}
-                  onClick={() => loadPassage(language, difficulty, targetWordCount)}
-                  className="flex items-center space-x-1.5 rounded-lg border border-white/10 bg-surface px-3 py-1.5 text-xs font-bold text-text hover:border-accent/40 hover:text-accent transition"
-                >
-                  <RefreshCw className={`h-3.5 w-3.5 text-accent ${isLoadingPassage ? 'animate-spin' : ''}`} />
-                  <span>Shuffle Passage</span>
-                </button>
+                {!isCustomPassage && (
+                  <button
+                    type="button"
+                    disabled={isLoadingPassage}
+                    onClick={() => loadPassage(language, difficulty, targetWordCount)}
+                    className="flex items-center space-x-1.5 rounded-lg border border-white/10 bg-surface px-3 py-1.5 text-xs font-bold text-text hover:border-accent/40 hover:text-accent transition"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 text-accent ${isLoadingPassage ? 'animate-spin' : ''}`} />
+                    <span>Shuffle Passage</span>
+                  </button>
+                )}
               </div>
               <p className="text-xs text-text-muted font-mono leading-relaxed line-clamp-3">{passage.content}</p>
             </div>
           </div>
 
-          {/* SECTION 02: GRID SIZE, STARTING SLOT & TRACK ENVIRONMENT */}
+          {/* SECTION 02: GRID SIZE (MAX 10), STARTING SLOT & TRACK ENVIRONMENT */}
           <div className="glass-panel rounded-2xl border border-white/10 bg-surface/90 p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center space-x-2.5">
                 <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-accent/20 font-mono text-xs font-black text-accent">
                   02
                 </span>
-                <h2 className="font-display text-base font-bold text-white">Grid Opponents & 3D Track</h2>
+                <h2 className="font-display text-base font-bold text-text">Grid Opponents & 3D Track (Max 10)</h2>
               </div>
               <Compass className="h-4 w-4 text-primary" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Total Grid Cars */}
+              {/* Total Grid Cars (Strictly max 10) */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-mono font-bold text-text-muted uppercase tracking-wider">Cars on Track</span>
-                  <span className="font-mono text-accent font-bold">{gridSize} Racers</span>
+                  <span className="font-mono text-accent font-bold">{gridSize} / 10 Max</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {[4, 8, 10, 20, 50, 100].map((count) => (
+                  {[2, 4, 6, 8, 10].map((count) => (
                     <button
                       key={count}
                       type="button"
@@ -890,7 +980,7 @@ export default function PracticePage() {
                       className={`flex-1 min-w-[40px] py-2 rounded-xl text-xs font-mono font-bold transition border ${
                         gridSize === count && !showCustomGrid
                           ? 'bg-primary border-primary text-white'
-                          : 'bg-surface-dark border-white/10 text-text-muted hover:text-white'
+                          : 'bg-surface-dark border-white/10 text-text-muted hover:text-text'
                       }`}
                     >
                       {count}
@@ -902,7 +992,7 @@ export default function PracticePage() {
                     className={`px-3 py-2 rounded-xl text-xs font-bold border ${
                       showCustomGrid
                         ? 'bg-primary/20 border-primary text-primary'
-                        : 'bg-surface-dark border-white/10 text-text-muted hover:text-white'
+                        : 'bg-surface-dark border-white/10 text-text-muted hover:text-text'
                     }`}
                   >
                     #
@@ -914,23 +1004,23 @@ export default function PracticePage() {
                     <input
                       type="number"
                       min="2"
-                      max="100"
+                      max="10"
                       value={customGridInput}
                       onChange={(e) => setCustomGridInput(e.target.value)}
-                      className="w-24 rounded-xl bg-surface-dark border border-white/10 px-3 py-1.5 text-xs font-mono text-white"
+                      className="w-24 rounded-xl bg-surface-dark border border-white/10 px-3 py-1.5 text-xs font-mono text-text"
                     />
                     <button
                       type="button"
                       onClick={() => {
                         const parsed = parseInt(customGridInput, 10);
-                        if (parsed >= 2 && parsed <= 100) {
+                        if (parsed >= 2 && parsed <= 10) {
                           setGridSize(parsed);
                           if (playerStartingSlot > parsed) setPlayerStartingSlot(parsed);
                         }
                       }}
                       className="px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-bold"
                     >
-                      Set
+                      Set (2–10)
                     </button>
                   </div>
                 )}
@@ -945,9 +1035,9 @@ export default function PracticePage() {
                 <div className="grid grid-cols-4 gap-1.5">
                   {[
                     { label: 'Pole #1', slot: 1 },
-                    { label: 'Mid #5', slot: Math.min(5, gridSize) },
-                    { label: 'Row 1 #15', slot: Math.min(15, gridSize) },
-                    { label: 'Back', slot: gridSize },
+                    { label: `Mid #${Math.max(1, Math.ceil(gridSize / 2))}`, slot: Math.max(1, Math.ceil(gridSize / 2)) },
+                    { label: `Row #${Math.min(5, gridSize)}`, slot: Math.min(5, gridSize) },
+                    { label: `Back #${gridSize}`, slot: gridSize },
                   ].map((item, idx) => (
                     <button
                       key={idx}
@@ -956,7 +1046,7 @@ export default function PracticePage() {
                       className={`py-2 rounded-xl text-[11px] font-mono font-bold transition border ${
                         playerStartingSlot === item.slot
                           ? 'bg-accent/20 border-accent text-accent'
-                          : 'bg-surface-dark border-white/10 text-text-muted hover:text-white'
+                          : 'bg-surface-dark border-white/10 text-text-muted hover:text-text'
                       }`}
                     >
                       {item.label}
@@ -985,7 +1075,7 @@ export default function PracticePage() {
                   >
                     <div className="flex items-center space-x-2">
                       <span className={`h-2.5 w-2.5 rounded-full ${theme.dot}`} />
-                      <span className={`text-xs font-bold ${trackTheme === theme.id ? 'text-white' : 'text-text-muted'}`}>
+                      <span className={`text-xs font-bold ${trackTheme === theme.id ? 'text-text' : 'text-text-muted'}`}>
                         {theme.name}
                       </span>
                     </div>
@@ -1006,7 +1096,7 @@ export default function PracticePage() {
                   type="button"
                   onClick={() => setCameraMode('chase')}
                   className={`rounded-lg px-4 py-1.5 transition ${
-                    cameraMode === 'chase' ? 'bg-primary text-white font-bold' : 'text-text-muted hover:text-white'
+                    cameraMode === 'chase' ? 'bg-primary text-white font-bold' : 'text-text-muted hover:text-text'
                   }`}
                 >
                   Chase Camera
@@ -1015,7 +1105,7 @@ export default function PracticePage() {
                   type="button"
                   onClick={() => setCameraMode('hood')}
                   className={`rounded-lg px-4 py-1.5 transition ${
-                    cameraMode === 'hood' ? 'bg-primary text-white font-bold' : 'text-text-muted hover:text-white'
+                    cameraMode === 'hood' ? 'bg-primary text-white font-bold' : 'text-text-muted hover:text-text'
                   }`}
                 >
                   Hood Camera
@@ -1031,7 +1121,7 @@ export default function PracticePage() {
                 <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-500/20 font-mono text-xs font-black text-emerald-400">
                   03
                 </span>
-                <h2 className="font-display text-base font-bold text-white">Select Your Hypercar</h2>
+                <h2 className="font-display text-base font-bold text-text">Select Your Hypercar</h2>
               </div>
               <Car className="h-4 w-4 text-emerald-400" />
             </div>
@@ -1051,7 +1141,7 @@ export default function PracticePage() {
                     }`}
                   >
                     <div>
-                      <div className={`text-xs font-bold ${isSelected ? 'text-white' : 'text-text-muted'}`}>
+                      <div className={`text-xs font-bold ${isSelected ? 'text-text' : 'text-text-muted'}`}>
                         {car.name}
                       </div>
                       <div className="text-[10px] font-mono text-text-dim">Spec Normalized</div>
@@ -1070,19 +1160,19 @@ export default function PracticePage() {
 
         {/* RIGHT COLUMN (Sticky): MISSION BRIEF & LAUNCH CTA */}
         <div className="lg:sticky lg:top-24 space-y-4">
-          <div className="glass-panel rounded-3xl border border-primary/30 bg-surface/95 p-6 shadow-2xl space-y-5">
+          <div className="glass-panel action-stripe-top rounded-3xl border border-primary/30 bg-surface/95 p-6 shadow-2xl space-y-5">
             <div className="border-b border-white/10 pb-4">
               <div className="flex items-center space-x-2 text-xs font-mono font-bold text-accent uppercase tracking-wider">
                 <Gauge className="h-4 w-4" />
                 <span>Pre-Race Mission Brief</span>
               </div>
-              <h3 className="font-display text-xl font-black text-white mt-1">Ready for Launch</h3>
+              <h3 className="font-display text-xl font-black text-text mt-1">Ready for Launch</h3>
             </div>
 
             <div className="space-y-2.5 text-xs font-mono">
               <div className="flex items-center justify-between py-1.5 border-b border-white/5">
                 <span className="text-text-muted">Driver</span>
-                <span className="font-bold text-white">{playerName}</span>
+                <span className="font-bold text-text">{playerName}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-white/5">
                 <span className="text-text-muted">Hypercar</span>
@@ -1090,23 +1180,25 @@ export default function PracticePage() {
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-white/5">
                 <span className="text-text-muted">Language</span>
-                <span className="font-bold text-white">{language === 'BN' ? 'বাঙলা (BN)' : 'English (EN)'}</span>
+                <span className="font-bold text-text">{language === 'BN' ? 'বাঙলা (BN)' : 'English (EN)'}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-text-muted">Difficulty</span>
-                <span className="font-bold text-accent">{difficulty}</span>
+                <span className="text-text-muted">Difficulty & Bots</span>
+                <span className="font-bold text-accent">{difficulty === 'ADVANCED' ? 'HARD' : difficulty}</span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-white/5">
-                <span className="text-text-muted">Word Target</span>
-                <span className="font-bold text-emerald-400">{targetWordCount} Words</span>
+                <span className="text-text-muted">Passage Mode</span>
+                <span className="font-bold text-emerald-400">
+                  {isCustomPassage ? `Custom (${targetWordCount} Words)` : `${targetWordCount} Words`}
+                </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-white/5">
                 <span className="text-text-muted">Race Grid</span>
-                <span className="font-bold text-white">{gridSize} Cars (Lane #{playerStartingSlot})</span>
+                <span className="font-bold text-text">{gridSize} Cars (Lane #{playerStartingSlot})</span>
               </div>
               <div className="flex items-center justify-between py-1.5">
                 <span className="text-text-muted">Environment</span>
-                <span className="font-bold text-white">{activeTrackName} ({cameraMode})</span>
+                <span className="font-bold text-text">{activeTrackName} ({cameraMode})</span>
               </div>
             </div>
 

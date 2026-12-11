@@ -246,6 +246,7 @@ export class RoomManager {
       difficulty?: string;
       wordCount?: number;
       trackTheme?: string;
+      customPassageContent?: string;
     },
   ): Promise<MultiplayerRoom> {
     if (!hostUser || hostUser.roles.includes('GUEST')) {
@@ -277,9 +278,24 @@ export class RoomManager {
       roomId = `ROOM-${Math.floor(1000 + Math.random() * 9000)}`;
     }
 
-    const passage = await this.typingService.getRandomPassage(language, options.difficulty, requestedWordCount);
-    const content = passage?.content || 'Accelerate through the digital highway of the typing grid at maximum speed.';
-    const computedWordCount = passage?.wordCount || content.trim().split(/\s+/).length;
+    const cleanCustom = (options.customPassageContent || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+    let content = '';
+    let passageTitle = '';
+    let passageId = 'passage_custom';
+    let computedWordCount = 0;
+
+    if (cleanCustom && cleanCustom.split(' ').filter(Boolean).length >= 3) {
+      content = cleanCustom.slice(0, 4000);
+      computedWordCount = content.split(' ').filter(Boolean).length;
+      passageTitle = `Custom Contest Text (${computedWordCount} Words)`;
+      passageId = `custom_${Date.now()}`;
+    } else {
+      const passage = await this.typingService.getRandomPassage(language, options.difficulty, requestedWordCount);
+      content = passage?.content || 'Accelerate through the digital highway of the typing grid at maximum speed.';
+      computedWordCount = passage?.wordCount || content.trim().split(/\s+/).length;
+      passageTitle = passage?.title || `${computedWordCount} Words Contest`;
+      passageId = (passage as any)?._id?.toString() || 'passage_custom';
+    }
 
     const room: MultiplayerRoom = {
       roomId,
@@ -295,8 +311,8 @@ export class RoomManager {
       trackTheme,
       state: RoomState.WAITING,
       passage: {
-        id: (passage as any)?._id?.toString() || 'passage_custom',
-        title: passage?.title || `${computedWordCount} Words Contest`,
+        id: passageId,
+        title: passageTitle,
         content,
         wordCount: computedWordCount,
         charCount: content.length,
@@ -327,6 +343,7 @@ export class RoomManager {
       trackTheme?: string;
       isPrivate?: boolean;
       regeneratePassage?: boolean;
+      customPassageContent?: string;
     },
   ): Promise<MultiplayerRoom> {
     const roomId = this.normalizeRoomCode(rawRoomId);
@@ -359,11 +376,29 @@ export class RoomManager {
       room.trackTheme = updates.trackTheme;
     }
 
+    const cleanCustomUpdate = (updates.customPassageContent || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+    const hasCustomUpdate = cleanCustomUpdate.split(' ').filter(Boolean).length >= 3;
     const langChanged = updates.language && updates.language.toUpperCase() !== room.language;
     const diffChanged = updates.difficulty && updates.difficulty.toUpperCase() !== room.difficulty;
     const wcChanged = updates.wordCount && Number(updates.wordCount) !== room.wordCount;
 
-    if (langChanged || diffChanged || wcChanged || updates.regeneratePassage) {
+    if (hasCustomUpdate) {
+      const content = cleanCustomUpdate.slice(0, 4000);
+      const count = content.split(' ').filter(Boolean).length;
+      if (updates.language) room.language = updates.language.toUpperCase();
+      if (updates.difficulty) room.difficulty = updates.difficulty.toUpperCase();
+      room.wordCount = count;
+      room.passage = {
+        id: `custom_${Date.now()}`,
+        title: `Custom Contest Text (${count} Words)`,
+        content,
+        wordCount: count,
+        charCount: content.length,
+      };
+      for (const p of room.participants.values()) {
+        p.isReady = false;
+      }
+    } else if (langChanged || diffChanged || wcChanged || updates.regeneratePassage) {
       room.language = (updates.language || room.language).toUpperCase();
       room.difficulty = (updates.difficulty || room.difficulty).toUpperCase();
       room.wordCount = Math.max(15, Math.min(400, Number(updates.wordCount || room.wordCount) || 50));

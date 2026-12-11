@@ -97,12 +97,12 @@ export default function BattlePassPage() {
       <div className="border-b border-white/10 bg-surface/60 backdrop-blur-xl sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center space-x-4">
-            <Link href="/" className="font-display font-black text-xl tracking-wider text-white flex items-center space-x-2">
+            <Link href="/" className="font-display font-black text-xl tracking-wider text-text flex items-center space-x-2">
               <span className="text-primary font-mono">&gt;</span>
-              <span>KEYRUSH<span className="text-accent">2.0</span></span>
+              <span>KEYRUSH<span className="text-accent">3.0</span></span>
             </Link>
-            <span className="text-white/20">/</span>
-            <div className="flex items-center space-x-2 text-sm font-semibold text-white">
+            <span className="text-text-dim">/</span>
+            <div className="flex items-center space-x-2 text-sm font-semibold text-text">
               <Sparkles className="w-4 h-4 text-accent" />
               <span>Season 1: Cyber Velocity Pass</span>
             </div>
@@ -111,7 +111,7 @@ export default function BattlePassPage() {
           <div className="flex items-center space-x-3">
             <Link
               href="/garage"
-              className="px-4 py-1.5 rounded-xl bg-surface border border-white/10 text-white text-xs font-bold hover:border-accent transition flex items-center space-x-1.5"
+              className="px-4 py-1.5 rounded-xl bg-surface border border-white/10 text-text text-xs font-bold hover:border-accent transition flex items-center space-x-1.5"
             >
               <span>3D Workshop</span>
             </Link>
@@ -128,7 +128,7 @@ export default function BattlePassPage() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Season Hero Showcase Card */}
-        <div className="relative rounded-3xl border border-white/15 bg-gradient-to-br from-surface via-surface-dark to-background p-6 sm:p-10 shadow-2xl overflow-hidden">
+        <div className="relative rounded-3xl action-stripe-top border border-white/15 bg-gradient-to-br from-surface via-surface-dark to-background p-6 sm:p-10 shadow-2xl overflow-hidden">
           <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-3xl pointer-events-none" />
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
             <div className="space-y-3 max-w-xl">
@@ -136,12 +136,12 @@ export default function BattlePassPage() {
                 <Flame className="w-3.5 h-3.5" />
                 <span>Season 1 Live • 50 Tiers of Rewards</span>
               </div>
-              <h1 className="text-3xl sm:text-5xl font-display font-black text-white tracking-tight">
+              <h1 className="text-3xl sm:text-5xl font-display font-black text-text tracking-tight">
                 Cyber Velocity Pass
               </h1>
               <p className="text-sm text-text-muted leading-relaxed">
-                Earn Season XP on every verified multiplayer heat. Unlock exclusive PBR paint jobs, spoilers, neon
-                underglow kits, and the legendary <strong className="text-white">Vortex GT Esports Special Edition</strong> at Tier 50.
+                Earn Season XP on every verified multiplayer contest. Unlock exclusive PBR paint jobs, spoilers, neon
+                underglow kits, and the legendary <strong className="text-text">Vortex GT Esports Special Edition</strong> at Tier 50.
               </p>
 
               {/* Player Current Tier Progress */}
@@ -174,7 +174,7 @@ export default function BattlePassPage() {
               </div>
 
               <div>
-                <h3 className="font-display font-black text-lg text-white">
+                <h3 className="font-display font-black text-lg text-text">
                   {isPro ? 'PRO PASS ACTIVE' : 'UPGRADE TO PRO'}
                 </h3>
                 <p className="text-xs text-text-muted mt-1 max-w-[220px]">
@@ -213,7 +213,7 @@ export default function BattlePassPage() {
         {/* 50 Tiers Progression Ribbon */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-display font-black text-white flex items-center space-x-2">
+            <h2 className="text-xl font-display font-black text-text flex items-center space-x-2">
               <Gift className="w-5 h-5 text-accent" />
               <span>Season Reward Tiers</span>
             </h2>
@@ -238,7 +238,7 @@ export default function BattlePassPage() {
                 >
                   {/* Top Level Pill */}
                   <div className="flex items-center justify-between w-full">
-                    <span className="text-xs font-mono font-black text-white px-2 py-0.5 rounded bg-white/10">
+                    <span className="text-xs font-mono font-black text-text px-2 py-0.5 rounded bg-white/10">
                       TIER {t.level}
                     </span>
                     {isClaimed ? (
@@ -254,7 +254,7 @@ export default function BattlePassPage() {
                   {/* Free Reward */}
                   <div className="p-2.5 rounded-xl bg-surface-dark border border-white/5">
                     <div className="text-[10px] font-mono uppercase text-text-muted">Free Reward</div>
-                    <div className="text-xs font-bold text-white mt-0.5 truncate">{t.freeReward.name}</div>
+                    <div className="text-xs font-bold text-text mt-0.5 truncate">{t.freeReward.name}</div>
                   </div>
 
                   {/* Pro Reward */}

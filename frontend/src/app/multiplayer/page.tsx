@@ -72,6 +72,8 @@ function MultiplayerContent() {
   const [newRoomWordCount, setNewRoomWordCount] = useState(50);
   const [newRoomTrackTheme, setNewRoomTrackTheme] = useState<TrackTheme>('neon_city');
   const [newRoomPrivate, setNewRoomPrivate] = useState(false);
+  const [newRoomCustomText, setNewRoomCustomText] = useState('');
+  const [useCreateCustomText, setUseCreateCustomText] = useState(false);
 
   // Host Lobby Settings Edit State
   const [lobbyName, setLobbyName] = useState('');
@@ -81,6 +83,8 @@ function MultiplayerContent() {
   const [lobbyWordCount, setLobbyWordCount] = useState(50);
   const [lobbyTrackTheme, setLobbyTrackTheme] = useState<TrackTheme>('neon_city');
   const [lobbyPrivate, setLobbyPrivate] = useState(false);
+  const [lobbyCustomText, setLobbyCustomText] = useState('');
+  const [useLobbyCustomText, setUseLobbyCustomText] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Live Online Players Search & Invite State
@@ -407,8 +411,11 @@ function MultiplayerContent() {
         wordCount: Math.max(15, Math.min(400, Number(newRoomWordCount) || 50)),
         trackTheme: newRoomTrackTheme,
         isPrivate: newRoomPrivate,
+        customPassageContent: useCreateCustomText ? newRoomCustomText : undefined,
       });
       setShowCreateModal(false);
+      setNewRoomCustomText('');
+      setUseCreateCustomText(false);
       joinRoom(res.roomId);
       loadRooms();
     } catch (err: any) {
@@ -430,6 +437,7 @@ function MultiplayerContent() {
       trackTheme: lobbyTrackTheme,
       isPrivate: lobbyPrivate,
       regeneratePassage,
+      customPassageContent: useLobbyCustomText && !regeneratePassage ? lobbyCustomText : undefined,
     });
   };
 
@@ -615,7 +623,7 @@ function MultiplayerContent() {
     return (
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
         {/* Top Lobby Banner */}
-        <div className="glass-panel rounded-3xl border border-primary/30 bg-gradient-to-r from-surface via-surface-dark to-background p-6 shadow-2xl space-y-4">
+        <div className="glass-panel action-stripe-top rounded-3xl border border-primary/30 bg-gradient-to-r from-surface via-surface-dark to-background p-6 shadow-2xl space-y-4">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -648,10 +656,10 @@ function MultiplayerContent() {
                 </span>
               </div>
 
-              <h1 className="font-display text-2xl sm:text-3xl font-black text-white">{activeRoom.name}</h1>
+              <h1 className="font-display text-2xl sm:text-3xl font-black text-text">{activeRoom.name}</h1>
               <div className="flex flex-wrap items-center gap-4 text-xs font-mono text-text-muted">
                 <span>
-                  Grid: <strong className="text-white">{participants.length} / {maxSeats}</strong> Racers
+                  Grid: <strong className="text-text">{participants.length} / {maxSeats}</strong> Racers
                 </span>
                 <span>
                   Ready: <strong className="text-emerald-400">{readyCount} / {participants.length}</strong>
@@ -847,7 +855,7 @@ function MultiplayerContent() {
                       </select>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="flex items-center space-x-2 text-xs text-text-muted cursor-pointer">
                         <input
                           type="checkbox"
@@ -859,15 +867,49 @@ function MultiplayerContent() {
                         <span>Private Room Only</span>
                       </label>
 
-                      <button
-                        onClick={() => handleUpdateLobbySettings(false)}
-                        disabled={savingSettings || raceInProgressOnServer}
-                        className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition disabled:opacity-40"
-                      >
-                        {savingSettings ? 'Saving...' : 'Save Settings'}
-                      </button>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          type="button"
+                          disabled={raceInProgressOnServer}
+                          onClick={() => setUseLobbyCustomText(!useLobbyCustomText)}
+                          className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                            useLobbyCustomText
+                              ? 'border-accent bg-accent/20 text-accent'
+                              : 'border-white/10 bg-surface-dark text-text-muted hover:text-text'
+                          }`}
+                        >
+                          Custom Text
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateLobbySettings(false)}
+                          disabled={savingSettings || raceInProgressOnServer}
+                          className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition disabled:opacity-40"
+                        >
+                          {savingSettings ? 'Saving...' : 'Save Settings'}
+                        </button>
+                      </div>
                     </div>
                   </div>
+
+                  {useLobbyCustomText && (
+                    <div className="rounded-xl border border-accent/30 bg-surface-dark/90 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-accent font-bold">Paste or Type Custom Contest Text (min 3 words)</span>
+                        <span className="text-text-muted">
+                          {lobbyCustomText.trim() ? lobbyCustomText.trim().split(/\s+/).filter(Boolean).length : 0} words
+                        </span>
+                      </div>
+                      <textarea
+                        rows={3}
+                        disabled={raceInProgressOnServer}
+                        value={lobbyCustomText}
+                        onChange={(e) => setLobbyCustomText(e.target.value)}
+                        placeholder="Paste or type your custom race words here, then click Save Settings..."
+                        className="w-full rounded-xl border border-white/10 bg-surface px-3 py-2 text-xs font-mono text-text focus:border-accent focus:outline-none"
+                      />
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
@@ -1170,7 +1212,7 @@ function MultiplayerContent() {
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {rooms.length > 0 ? (
           rooms.map((room) => (
-            <div key={room.roomId} className="glass-panel rounded-2xl p-6 flex flex-col justify-between border border-white/10">
+            <div key={room.roomId} className="glass-panel action-card action-stripe-top rounded-2xl p-6 flex flex-col justify-between border border-white/10">
               <div>
                 <div className="flex items-center justify-between text-xs font-mono text-accent">
                   <span className="rounded-md bg-accent/10 border border-accent/20 px-2.5 py-0.5 font-bold">
@@ -1219,7 +1261,7 @@ function MultiplayerContent() {
                   <Sparkles className="h-3 w-3" />
                   <span>PRE-GAME CONTEST SETUP</span>
                 </div>
-                <h3 className="font-display text-xl sm:text-2xl font-black text-white">
+                <h3 className="font-display text-xl sm:text-2xl font-black text-text">
                   Create Multiplayer Contest Room
                 </h3>
                 <p className="mt-1 text-xs text-text-muted">
@@ -1355,11 +1397,42 @@ function MultiplayerContent() {
                       type="number"
                       min="15"
                       max="400"
+                      disabled={useCreateCustomText}
                       value={newRoomWordCount}
                       onChange={(e) => setNewRoomWordCount(parseInt(e.target.value, 10) || 50)}
-                      className="w-full rounded-xl border border-white/10 bg-surface-dark px-3 py-2 font-mono text-xs text-text focus:border-primary focus:outline-none"
+                      className="w-full rounded-xl border border-white/10 bg-surface-dark px-3 py-2 font-mono text-xs text-text focus:border-primary focus:outline-none disabled:opacity-50"
                     />
                   </div>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => setUseCreateCustomText(!useCreateCustomText)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                        useCreateCustomText
+                          ? 'border-accent bg-accent/20 text-accent'
+                          : 'border-white/10 bg-surface-dark text-text-muted hover:text-text'
+                      }`}
+                    >
+                      {useCreateCustomText ? '✓ Using Custom Pasted Text' : '+ Use Custom Passage Text'}
+                    </button>
+                    {useCreateCustomText && (
+                      <span className="text-[11px] font-mono text-text-muted">
+                        {newRoomCustomText.trim() ? newRoomCustomText.trim().split(/\s+/).filter(Boolean).length : 0} words
+                      </span>
+                    )}
+                  </div>
+                  {useCreateCustomText && (
+                    <textarea
+                      rows={3}
+                      value={newRoomCustomText}
+                      onChange={(e) => setNewRoomCustomText(e.target.value)}
+                      placeholder="Paste or type custom words for all players in this contest (minimum 3 words)..."
+                      className="w-full rounded-xl border border-white/10 bg-surface-dark px-3.5 py-2.5 text-xs font-mono text-text focus:border-accent focus:outline-none"
+                    />
+                  )}
                 </div>
               </div>
 

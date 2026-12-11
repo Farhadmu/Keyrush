@@ -227,6 +227,7 @@ export class MultiplayerGateway implements OnGatewayConnection, OnGatewayDisconn
       trackTheme?: string;
       isPrivate?: boolean;
       regeneratePassage?: boolean;
+      customPassageContent?: string;
     },
   ) {
     const user = client.data.user;

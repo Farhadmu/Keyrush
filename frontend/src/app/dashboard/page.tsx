@@ -218,11 +218,10 @@ export default function DashboardPage() {
               return (
                 <div
                   key={tier.name}
-                  className={`p-2 rounded-xl border text-center transition-all ${
-                    isUnlocked
-                      ? 'border-accent/40 bg-surface shadow-sm'
-                      : 'border-white/5 bg-surface/30 opacity-40'
-                  }`}
+                  className={`p-2 rounded-xl border text-center transition-all ${isUnlocked
+                    ? 'border-accent/40 bg-surface shadow-sm'
+                    : 'border-white/5 bg-surface/30 opacity-40'
+                    }`}
                 >
                   <div className={`h-1.5 w-full rounded-full bg-gradient-to-r ${tier.color} mb-1.5`} />
                   <div className="text-[10px] font-bold text-text truncate">{tier.name}</div>
@@ -272,9 +271,8 @@ export default function DashboardPage() {
                     >
                       <div className="flex items-center space-x-3">
                         <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold font-mono text-sm ${
-                            isWin ? 'bg-yellow-400/20 text-yellow-400 border border-yellow-400/30' : 'bg-surface-light text-text-muted'
-                          }`}
+                          className={`w-9 h-9 rounded-lg flex items-center justify-center font-bold font-mono text-sm ${isWin ? 'bg-yellow-400/20 text-yellow-400 border border-yellow-400/30' : 'bg-surface-light text-text-muted'
+                            }`}
                         >
                           #{myParticipant?.rankPosition || '-'}
                         </div>
@@ -345,7 +343,7 @@ export default function DashboardPage() {
 
               <div className="p-2.5 rounded-xl bg-surface-dark border border-white/5 space-y-1.5">
                 <div className="flex justify-between text-xs font-medium">
-                  <span className="text-white">Complete 3 Multiplayer Races</span>
+                  <span className="text-text">Complete 3 Multiplayer Races</span>
                   <span className="text-accent font-mono text-[11px]">
                     {Math.min(stats.totalRaces, 3)} / 3
                   </span>
@@ -360,7 +358,7 @@ export default function DashboardPage() {
 
               <div className="p-2.5 rounded-xl bg-surface-dark border border-white/5 space-y-1.5">
                 <div className="flex justify-between text-xs font-medium">
-                  <span className="text-white">Achieve 98% Accuracy in a Race</span>
+                  <span className="text-text">Achieve 98% Accuracy in a Race</span>
                   <span className="text-emerald-400 font-mono text-[11px]">
                     {stats.averageAccuracy >= 98 ? 'COMPLETE' : `${stats.averageAccuracy}%`}
                   </span>

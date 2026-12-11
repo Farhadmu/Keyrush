@@ -103,13 +103,13 @@ export default function HomePage() {
         <div className="text-center max-w-3xl mx-auto space-y-6">
           <div className="inline-flex items-center space-x-2 rounded-full border border-accent/30 bg-accent/10 px-4 py-1.5 text-xs font-semibold text-accent backdrop-blur-md">
             <Sparkles className="h-3.5 w-3.5" />
-            <span className="font-mono uppercase tracking-wider text-[11px]">KEYRUSH 3.0 • Global Esports Ecosystem</span>
+            <span className="font-mono uppercase tracking-wider text-[11px]">KEYRUSH ARENA • High-Velocity 3D Typing Racing</span>
           </div>
 
           <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-text leading-tight">
             Your Keystrokes.{' '}
             <span className="bg-gradient-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
-              Authoritative Speed.
+              Unstoppable Velocity.
             </span>
           </h1>
 
@@ -137,7 +137,7 @@ export default function HomePage() {
         </div>
 
         {/* 3D Interactive Hero Arena Preview */}
-        <div className="mt-12 w-full glass-panel p-2.5 sm:p-4 rounded-3xl border border-white/10 shadow-2xl relative overflow-hidden bg-surface">
+        <div className="mt-12 w-full glass-panel action-stripe-top p-2.5 sm:p-4 rounded-3xl border border-white/10 shadow-2xl relative overflow-hidden bg-surface">
           <div className="flex items-center justify-between px-3 py-2 border-b border-white/5 mb-3 text-xs font-mono text-text-muted">
             <div className="flex items-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -194,7 +194,7 @@ export default function HomePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Pillar 1: PLAYER */}
-          <div className="glass-panel p-6 sm:p-8 rounded-2xl border border-primary/30 flex flex-col justify-between space-y-6 relative overflow-hidden bg-surface group hover:border-primary/60 transition-all">
+          <div className="glass-panel action-card action-stripe-top p-6 sm:p-8 rounded-2xl border border-primary/30 flex flex-col justify-between space-y-6 relative overflow-hidden bg-surface group hover:border-primary/60 transition-all">
             <div className="space-y-4">
               <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center">
                 <Flame className="h-6 w-6" />
@@ -230,7 +230,7 @@ export default function HomePage() {
           </div>
 
           {/* Pillar 2: ADMIN */}
-          <div className="glass-panel p-6 sm:p-8 rounded-2xl border border-secondary/30 flex flex-col justify-between space-y-6 relative overflow-hidden bg-surface group hover:border-secondary/60 transition-all">
+          <div className="glass-panel action-card action-stripe-top p-6 sm:p-8 rounded-2xl border border-secondary/30 flex flex-col justify-between space-y-6 relative overflow-hidden bg-surface group hover:border-secondary/60 transition-all">
             <div className="space-y-4">
               <div className="w-12 h-12 rounded-xl bg-secondary/10 border border-secondary/20 text-secondary flex items-center justify-center">
                 <Shield className="h-6 w-6" />
@@ -288,7 +288,7 @@ export default function HomePage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {publicRooms.length > 0 ? (
             publicRooms.map((room) => (
-              <div key={room.roomId} className="glass-panel rounded-2xl p-6 flex flex-col justify-between bg-surface space-y-4">
+              <div key={room.roomId} className="glass-panel action-card action-stripe-top rounded-2xl p-6 flex flex-col justify-between bg-surface space-y-4">
                 <div>
                   <div className="flex items-center justify-between text-xs font-mono">
                     <span className="rounded-md bg-accent/10 px-2 py-0.5 text-accent border border-accent/20">

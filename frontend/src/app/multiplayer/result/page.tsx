@@ -172,7 +172,7 @@ function ResultContent() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
-      <div className="glass-panel rounded-3xl border border-primary/40 bg-surface-dark/95 p-6 sm:p-10 shadow-2xl space-y-8">
+      <div className="glass-panel action-stripe-top rounded-3xl border border-primary/40 bg-surface-dark/95 p-6 sm:p-10 shadow-2xl space-y-8">
         {/* Top Result Celebration */}
         <div className="text-center space-y-3">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/20 text-primary">
@@ -183,7 +183,7 @@ function ResultContent() {
             ROOM: {roomId}
           </div>
 
-          <h1 className="font-display text-2xl sm:text-3xl font-black text-white">
+          <h1 className="font-display text-2xl sm:text-3xl font-black text-text">
             {myRank === 1 ? '🏆 1ST PLACE FINISH!' : `🏁 FINISHED RANK #${myRank}`}
           </h1>
           <p className="text-xs text-text-muted font-mono">
@@ -213,7 +213,7 @@ function ResultContent() {
 
           <div className="rounded-2xl border border-white/10 bg-surface p-4 text-center">
             <Clock className="h-4 w-4 text-primary mx-auto mb-1" />
-            <div className="font-mono text-3xl font-black text-white">{finishSeconds}s</div>
+            <div className="font-mono text-3xl font-black text-text">{finishSeconds}s</div>
             <div className="text-[11px] font-bold uppercase text-text-muted mt-1">Finish Time</div>
           </div>
         </div>
