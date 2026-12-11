@@ -57,13 +57,13 @@ export class RacingService {
     },
     {
       id: 'car_titan_apex',
-      name: 'Titanium Apex GT',
-      category: 'Twin-Turbo GT',
-      description: 'Metallic titanium coupe sculpted with twin hood extractor vents, drilled rotors, and machined Y-spoke wheels.',
+      name: 'Land Rover Defender',
+      category: 'Expedition 4x4 SUV',
+      description: 'Pangea-green Land Rover Defender 90 SUV featuring a contrast white roof, front expedition bullbar, fender vents, and rear-mounted spare wheel.',
       topSpeedKmh: 382,
       nitroColor: '#38bdf8',
-      primaryColor: '#cbd5e1',
-      accentColor: '#334155',
+      primaryColor: '#6b7765',
+      accentColor: '#f8fafc',
       unlockLevel: 1,
     },
     {
