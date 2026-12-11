@@ -4,8 +4,8 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 
 export const metadata: Metadata = {
-  title: 'KEYRUSH — Global Multiplayer Typing Esports & Competition Platform',
-  description: 'Type Fast. Race Smart. Compete Worldwide. Race 2.5D hypercars driven by keystroke velocity, enter live 2-7 player rooms, or compete in 20-300 participant championships.',
+  title: 'KEYRUSH — Multiplayer 3D Typing Racing Platform',
+  description: 'Type Fast. Race Smart. Race 3D hypercars synchronized with your exact typing velocity in solo practice and 3–7 player multiplayer contest rooms.',
 };
 
 export default function RootLayout({

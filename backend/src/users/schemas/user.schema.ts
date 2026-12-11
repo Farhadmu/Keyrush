@@ -35,9 +35,6 @@ export class User {
   @Prop({ type: [String], default: [UserRole.PLAYER], enum: Object.values(UserRole) })
   roles: string[];
 
-  @Prop({ default: null })
-  organizationId: string;
-
   @Prop({ default: false })
   isEmailVerified: boolean;
 

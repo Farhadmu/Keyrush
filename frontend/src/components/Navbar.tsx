@@ -54,8 +54,6 @@ export default function Navbar() {
     if (isAdmin) {
       return [
         { name: 'Admin Console', href: '/admin', icon: Shield },
-        { name: 'Organizations', href: '/organizations', icon: Users },
-        { name: 'Competitions', href: '/competitions', icon: Trophy },
         { name: 'Leaderboard', href: '/leaderboard', icon: Flag },
       ];
     }
@@ -64,9 +62,7 @@ export default function Navbar() {
       { name: 'Multiplayer', href: '/multiplayer', icon: Flame },
       { name: '3D Garage', href: '/garage', icon: Car },
       { name: 'Battle Pass', href: '/battlepass', icon: Sparkles },
-      { name: 'Competitions', href: '/competitions', icon: Trophy },
       { name: 'Leaderboard', href: '/leaderboard', icon: Flag },
-      { name: 'Organizations', href: '/organizations', icon: Users },
     ];
   })();
 

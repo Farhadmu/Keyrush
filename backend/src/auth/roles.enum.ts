@@ -2,7 +2,7 @@
  * KEYRUSH Strict Two-Role System
  * Canonical Application Roles:
  * - PLAYER: Standard typing esports competitor & contest room host
- * - ADMIN: Global platform & tournament administrator
+ * - ADMIN: Global platform administrator
  */
 export enum UserRole {
   PLAYER = 'PLAYER',

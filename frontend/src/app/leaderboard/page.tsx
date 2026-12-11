@@ -44,7 +44,7 @@ export default function LeaderboardPage() {
             Global Velocity Leaderboard
           </h1>
           <p className="mt-1 text-xs text-text-muted">
-            Official rankings calculated exclusively from server-verified multiplayer races and championship heats.
+            Official rankings calculated exclusively from server-verified multiplayer contest races.
           </p>
         </div>
 

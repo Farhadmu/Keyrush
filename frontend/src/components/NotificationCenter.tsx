@@ -18,7 +18,7 @@ export interface NotificationItem {
   id: string;
   title: string;
   message: string;
-  category: 'tournament' | 'team' | 'system' | 'racing';
+  category: 'multiplayer' | 'system' | 'racing';
   timestamp: string;
   read: boolean;
   actionUrl?: string;
@@ -32,34 +32,26 @@ interface NotificationCenterProps {
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'n1',
-    title: 'Season 1 Ranked Heat Available',
-    message: 'Global Cyber Grand Prix 2026 has opened registrations. Secure your seed now!',
-    category: 'tournament',
+    title: 'Multiplayer Contest Rooms Active',
+    message: 'Create a 3–7 player room or join via Room Code to race online players!',
+    category: 'multiplayer',
     timestamp: '10m ago',
     read: false,
-    actionUrl: '/competitions',
+    actionUrl: '/multiplayer',
   },
   {
     id: 'n2',
-    title: 'Team Invitation Received',
-    message: 'Dhaka University Esports invited you to join their competitive typing roster.',
-    category: 'team',
-    timestamp: '1h ago',
-    read: false,
-    actionUrl: '/organizations',
-  },
-  {
-    id: 'n3',
     title: 'Anti-Cheat Telemetry Verified',
     message: 'Your recent 84 WPM race achieved 99.2% accuracy integrity score.',
     category: 'racing',
     timestamp: '3h ago',
     read: true,
+    actionUrl: '/dashboard',
   },
   {
-    id: 'n4',
-    title: 'System Architecture Release',
-    message: 'KEYRUSH 3.0 Ultimate Global Esports Ecosystem initialized with canonical role separation.',
+    id: 'n3',
+    title: 'Two-Role System Active',
+    message: 'KEYRUSH operates with strict PLAYER and ADMIN role separation.',
     category: 'system',
     timestamp: '1d ago',
     read: true,
@@ -68,7 +60,7 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 
 export default function NotificationCenter({ isOpen, onClose }: NotificationCenterProps) {
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
-  const [filter, setFilter] = useState<'all' | 'unread' | 'tournament'>('all');
+  const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
   if (!isOpen) return null;
 
@@ -90,16 +82,13 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
 
   const filtered = notifications.filter((n) => {
     if (filter === 'unread') return !n.read;
-    if (filter === 'tournament') return n.category === 'tournament';
     return true;
   });
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
-      case 'tournament':
+      case 'multiplayer':
         return <Trophy className="h-4 w-4 text-amber-400" />;
-      case 'team':
-        return <Users className="h-4 w-4 text-cyan-400" />;
       case 'racing':
         return <Flame className="h-4 w-4 text-primary" />;
       default:

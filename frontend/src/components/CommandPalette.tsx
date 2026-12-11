@@ -109,22 +109,6 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
       roles: ['PLAYER'],
     },
     {
-      id: 'tournaments',
-      title: 'Esports Tournaments & Circuit',
-      category: 'Esports',
-      icon: Trophy,
-      href: '/competitions',
-      roles: ['PLAYER', 'ADMIN'],
-    },
-    {
-      id: 'organizations',
-      title: 'Organizations & Esports Clubs',
-      category: 'Community',
-      icon: Users,
-      href: '/organizations',
-      roles: ['PLAYER', 'ADMIN'],
-    },
-    {
       id: 'leaderboard',
       title: 'Global & Ranked Leaderboards',
       category: 'Standings',

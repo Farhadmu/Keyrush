@@ -10,9 +10,6 @@ import { UsersModule } from './users/users.module';
 import { TypingModule } from './typing/typing.module';
 import { RacingModule } from './racing/racing.module';
 import { MultiplayerModule } from './multiplayer/multiplayer.module';
-import { CompetitionsModule } from './competitions/competitions.module';
-import { EventHeatsModule } from './event-heats/event-heats.module';
-import { OrganizationsModule } from './organizations/organizations.module';
 import { LeaderboardsModule } from './leaderboards/leaderboards.module';
 import { EconomyModule } from './economy/economy.module';
 import { HealthModule } from './health/health.module';
@@ -36,9 +33,6 @@ import { HealthModule } from './health/health.module';
     TypingModule,
     RacingModule,
     MultiplayerModule,
-    CompetitionsModule,
-    EventHeatsModule,
-    OrganizationsModule,
     LeaderboardsModule,
     EconomyModule,
   ],

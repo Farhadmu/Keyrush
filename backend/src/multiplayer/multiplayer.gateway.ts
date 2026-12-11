@@ -89,7 +89,6 @@ export class MultiplayerGateway implements OnGatewayConnection, OnGatewayDisconn
         userId: payload.sub,
         username: payload.username,
         roles: payload.roles || ['PLAYER'],
-        organizationId: payload.organizationId || null,
       };
 
       const userRoles = (client.data.user.roles || []).map((r: string) => normalizeRole(r));

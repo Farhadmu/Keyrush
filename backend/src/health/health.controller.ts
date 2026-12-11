@@ -40,8 +40,6 @@ export class HealthController {
       limits: {
         multiplayerRoomMin: 3,
         multiplayerRoomMax: 7,
-        eventParticipantsMin: 20,
-        eventParticipantsMax: 300,
       },
     };
   }

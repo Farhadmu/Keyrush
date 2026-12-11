@@ -25,10 +25,8 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
-  const [competitions, setCompetitions] = useState<any[]>([]);
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
-  const [organizations, setOrganizations] = useState<any[]>([]);
-  const [liveViewMode, setLiveViewMode] = useState<'3d' | 'stats'>('3d');
+  const [publicRooms, setPublicRooms] = useState<any[]>([]);
 
   // Hero interactive 3D demonstration racers
   const [heroRacers, setHeroRacers] = useState<RacerVisualState[]>([
@@ -92,9 +90,8 @@ export default function HomePage() {
     }, 100);
 
     // Fetch live datasets
-    api.getCompetitions().then((data) => setCompetitions((data || []).slice(0, 3))).catch(() => {});
     api.getGlobalLeaderboard(5).then((data) => setLeaderboard(data || [])).catch(() => {});
-    api.getOrganizations().then((data) => setOrganizations((data || []).slice(0, 4))).catch(() => {});
+    api.getPublicRooms().then((data) => setPublicRooms((data || []).slice(0, 3))).catch(() => {});
 
     return () => clearInterval(interval);
   }, []);
@@ -117,24 +114,24 @@ export default function HomePage() {
           </h1>
 
           <p className="text-sm sm:text-base leading-relaxed text-text-muted font-normal max-w-2xl mx-auto">
-            The world-class competitive typing arena. Race high-octane 3D hypercars synchronized with your exact words per minute, master Bangla and English IME composition, and qualify for verified university championships.
+            The competitive 3D typing esports arena. Race hypercars synchronized with your exact words per minute, host 3–7 player multiplayer contest rooms, and master Bangla and English typing.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
-              href="/register"
+              href="/practice"
               className="group flex items-center space-x-2 rounded-xl bg-gradient-to-r from-primary to-accent px-7 py-3 text-xs sm:text-sm font-bold text-white shadow-xl shadow-primary/20 hover:opacity-95 transition-all"
             >
-              <span>Enter Competition</span>
+              <span>Enter Practice Arena</span>
               <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
 
             <Link
-              href="/competitions"
+              href="/multiplayer"
               className="flex items-center space-x-2 rounded-xl border border-white/10 bg-surface px-6 py-3 text-xs sm:text-sm font-semibold text-text hover:bg-surface-light transition-all backdrop-blur-md"
             >
-              <Trophy className="h-4 w-4 text-warning" />
-              <span>Championship Circuit</span>
+              <Flame className="h-4 w-4 text-accent" />
+              <span>Multiplayer Contests (3–7)</span>
             </Link>
           </div>
         </div>
@@ -167,9 +164,9 @@ export default function HomePage() {
           </div>
 
           <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-1 bg-surface">
-            <span className="text-xs text-text-muted font-mono uppercase tracking-wider block">Tournament Bracket</span>
-            <div className="text-2xl sm:text-3xl font-black font-mono text-amber-400">20 to 300</div>
-            <span className="text-[11px] text-text-muted font-mono">Entrants Capacity</span>
+            <span className="text-xs text-text-muted font-mono uppercase tracking-wider block">Canonical Roles</span>
+            <div className="text-2xl sm:text-3xl font-black font-mono text-amber-400">2 Roles</div>
+            <span className="text-[11px] text-text-muted font-mono">PLAYER & ADMIN Only</span>
           </div>
 
           <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-1 bg-surface">
@@ -179,9 +176,9 @@ export default function HomePage() {
           </div>
 
           <div className="glass-panel p-5 rounded-2xl border border-white/10 space-y-1 bg-surface">
-            <span className="text-xs text-text-muted font-mono uppercase tracking-wider block">Certificate Security</span>
-            <div className="text-2xl sm:text-3xl font-black font-mono text-purple-400">HMAC-SHA256</div>
-            <span className="text-[11px] text-text-muted font-mono">Cryptographic QR</span>
+            <span className="text-xs text-text-muted font-mono uppercase tracking-wider block">Typing Engines</span>
+            <div className="text-2xl sm:text-3xl font-black font-mono text-purple-400">EN & BN</div>
+            <span className="text-[11px] text-text-muted font-mono">Unicode & IME Ready</span>
           </div>
         </div>
       </section>
@@ -243,7 +240,7 @@ export default function HomePage() {
                 <h3 className="font-display text-xl font-bold text-text mt-0.5">Platform Authority (ADMIN)</h3>
               </div>
               <p className="text-xs text-text-muted leading-relaxed">
-                Platform administrators monitor real-time infrastructure telemetry, manage users and competitions, audit organization verification queues, and review anti-cheat velocity flags.
+                Platform administrators monitor real-time infrastructure telemetry, manage user accounts and roles, review anti-cheat velocity flags, and inspect audit logs.
               </p>
               <ul className="space-y-1.5 text-xs font-mono text-text-muted pt-2 border-t border-white/5">
                 <li className="flex items-center space-x-2">
@@ -252,7 +249,7 @@ export default function HomePage() {
                 </li>
                 <li className="flex items-center space-x-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-secondary" />
-                  <span>User, Role & Competition Governance</span>
+                  <span>User, Role & Anti-Cheat Oversight</span>
                 </li>
                 <li className="flex items-center space-x-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-secondary" />
@@ -270,57 +267,59 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. OFFICIAL CHAMPIONSHIPS SHOWCASE */}
+      {/* 4. LIVE MULTIPLAYER CONTEST ROOMS SHOWCASE */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-4 gap-2">
           <div>
-            <h2 className="font-display text-2xl font-bold text-text">Official Championship Circuit</h2>
+            <h2 className="font-display text-2xl font-bold text-text">Multiplayer Contest Rooms</h2>
             <p className="text-xs text-text-muted">
-              Live tournament brackets enforcing 20 to 300 participant bounds with atomic registration concurrency.
+              Create simultaneous 3 to 7 player rooms, invite online players by username, or join instantly via Room Code.
             </p>
           </div>
           <Link
-            href="/competitions"
+            href="/multiplayer"
             className="text-xs font-semibold text-primary hover:text-accent flex items-center space-x-1"
           >
-            <span>Explore all tournaments</span>
+            <span>Open Multiplayer Lobby</span>
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {competitions.length > 0 ? (
-            competitions.map((comp) => (
-              <div key={comp._id} className="glass-panel rounded-2xl p-6 flex flex-col justify-between bg-surface space-y-4">
+          {publicRooms.length > 0 ? (
+            publicRooms.map((room) => (
+              <div key={room.roomId} className="glass-panel rounded-2xl p-6 flex flex-col justify-between bg-surface space-y-4">
                 <div>
                   <div className="flex items-center justify-between text-xs font-mono">
                     <span className="rounded-md bg-accent/10 px-2 py-0.5 text-accent border border-accent/20">
-                      {comp.settings?.language || 'EN'}
+                      {room.roomId}
                     </span>
                     <span className="text-text-muted">
-                      {comp.currentParticipantCount || 0} / {comp.settings?.maxParticipants || 300} Racers
+                      {room.playerCount || 0} / {room.maxPlayers || 7} Racers
                     </span>
                   </div>
-                  <h3 className="mt-3 font-display text-lg font-bold text-text">{comp.title}</h3>
-                  <p className="mt-2 text-xs text-text-muted line-clamp-2">{comp.description}</p>
+                  <h3 className="mt-3 font-display text-lg font-bold text-text">{room.name}</h3>
+                  <p className="mt-2 text-xs text-text-muted">
+                    {room.language || 'EN'} • {room.wordCount || 50} Words • Min 3 Players
+                  </p>
                 </div>
 
                 <div className="border-t border-white/5 pt-4 flex items-center justify-between">
                   <span className="text-[10px] font-mono text-emerald-400 uppercase font-bold">
-                    ● {comp.status || 'REGISTRATION_OPEN'}
+                    ● {room.state || 'WAITING'}
                   </span>
                   <Link
-                    href="/competitions"
+                    href={`/multiplayer?join=${encodeURIComponent(room.roomId)}`}
                     className="rounded-lg bg-primary/20 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
                   >
-                    View Details
+                    Enter Room
                   </Link>
                 </div>
               </div>
             ))
           ) : (
             <div className="col-span-3 rounded-2xl border border-dashed border-white/10 p-8 text-center text-text-muted text-xs">
-              Loading active championships...
+              Create or join a 3–7 player multiplayer room in the lobby!
             </div>
           )}
         </div>
@@ -380,35 +379,41 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Academic & University Partner Highlight */}
+          {/* 3D Garage & Practice Configurator Highlight */}
           <div className="glass-panel rounded-2xl p-6 bg-surface flex flex-col justify-between space-y-4">
             <div>
               <div className="flex items-center space-x-2 border-b border-white/10 pb-4">
-                <Users className="h-5 w-5 text-secondary" />
-                <h3 className="font-display text-lg font-bold text-text">Universities & Communities</h3>
+                <Zap className="h-5 w-5 text-accent" />
+                <h3 className="font-display text-lg font-bold text-text">Distraction-Free Arena & 3D Garage</h3>
               </div>
               <p className="mt-4 text-xs text-text-muted leading-relaxed">
-                KEYRUSH powers institutional typing competitions for university computer clubs, software engineering departments, and national gaming associations with dedicated division management.
+                Configure your language, difficulty, passage length, opponent count, and customized 3D hypercar before launch — then focus purely on speed inside the distraction-free racing arena.
               </p>
 
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                {organizations.map((org) => (
-                  <div key={org._id} className="rounded-xl border border-white/5 bg-surface-light p-3">
-                    <div className="font-semibold text-xs text-text truncate">{org.name}</div>
-                    <div className="mt-1 text-[10px] text-text-muted font-mono">
-                      {org.type} • {org.memberCount || 1} Racers
-                    </div>
-                  </div>
-                ))}
+              <div className="mt-4 grid grid-cols-2 gap-3 text-xs font-mono">
+                <div className="rounded-xl border border-white/5 bg-surface-light p-3">
+                  <div className="font-semibold text-text">7 Hypercar Classes</div>
+                  <div className="mt-1 text-[10px] text-text-muted">Zero Pay-to-Win Physics</div>
+                </div>
+                <div className="rounded-xl border border-white/5 bg-surface-light p-3">
+                  <div className="font-semibold text-text">AI Typing Coach</div>
+                  <div className="mt-1 text-[10px] text-text-muted">Weakness & Burst Analysis</div>
+                </div>
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/5">
+            <div className="pt-4 border-t border-white/5 flex gap-3">
               <Link
-                href="/organizations"
-                className="block text-center rounded-xl border border-secondary/30 bg-secondary/10 py-2.5 text-xs font-bold text-secondary hover:bg-secondary hover:text-white transition-all"
+                href="/garage"
+                className="flex-1 text-center rounded-xl border border-accent/30 bg-accent/10 py-2.5 text-xs font-bold text-accent hover:bg-accent hover:text-black transition-all"
               >
-                Register Your University / Esports Club
+                Open 3D Garage
+              </Link>
+              <Link
+                href="/practice"
+                className="flex-1 text-center rounded-xl border border-primary/30 bg-primary/10 py-2.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
+              >
+                Start Solo Practice
               </Link>
             </div>
           </div>

@@ -83,13 +83,12 @@ export interface MultiplayerRoom {
   isPrivate: boolean;
   passcode?: string;
   hostUserId: string;
-  minPlayers: number; // strictly 3 for player contests (2 allowed for tournament heats)
+  minPlayers: number; // strictly 3 for player contest rooms
   maxPlayers: number; // strictly 3 to 7 for player contests (default 7)
   language: string;
   difficulty: string;
   wordCount: number;
   trackTheme: string;
-  allowedUserIds?: string[]; // For tournament/competition heats: only assigned users can join
   state: RoomState;
   passage: {
     id: string;
@@ -388,73 +387,6 @@ export class RoomManager {
     return room;
   }
 
-  async createOrProvisionHeatRoom(
-    roomId: string,
-    options: {
-      name: string;
-      passageId?: string;
-      passageContent?: string;
-      passageTitle?: string;
-      maxPlayers?: number;
-      language?: string;
-      allowedUserIds?: string[];
-    },
-  ): Promise<MultiplayerRoom> {
-    const existing = await this.getRoomOrHydrate(roomId);
-    if (existing) {
-      if (options.allowedUserIds && options.allowedUserIds.length > 0) {
-        existing.allowedUserIds = options.allowedUserIds;
-        await this.syncRoomToRedis(existing);
-      }
-      return existing;
-    }
-
-    let passage = options.passageContent
-      ? {
-          id: options.passageId || 'passage_event',
-          title: options.passageTitle || 'Official Tournament Passage',
-          content: options.passageContent,
-          wordCount: options.passageContent.trim().split(/\s+/).length,
-          charCount: options.passageContent.length,
-        }
-      : await this.typingService.getRandomPassage(options.language || 'EN');
-
-    const max = options.maxPlayers && options.maxPlayers >= 2 && options.maxPlayers <= 7 ? options.maxPlayers : 7;
-
-    const room: MultiplayerRoom = {
-      roomId,
-      name: options.name,
-      isPrivate: false,
-      hostUserId: 'system_tournament',
-      minPlayers: 2,
-      maxPlayers: max,
-      language: (options.language || 'EN').toUpperCase(),
-      difficulty: 'ADVANCED',
-      wordCount: passage.wordCount,
-      trackTheme: 'neon_city',
-      allowedUserIds: options.allowedUserIds || [],
-      state: RoomState.WAITING,
-      passage: {
-        id: (passage as any)?._id?.toString() || options.passageId || 'passage_event',
-        title: (passage as any)?.title || 'Tournament Sprint',
-        content: passage.content,
-        wordCount: passage.wordCount,
-        charCount: passage.content.length,
-      },
-      participants: new Map(),
-      spectators: new Set(),
-      countdownSeconds: 5,
-      raceStartedAt: null,
-      createdAt: new Date(),
-      expiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
-      replaySnapshots: [],
-    };
-
-    this.rooms.set(roomId, room);
-    await this.syncRoomToRedis(room);
-    return room;
-  }
-
   async getRoomOrHydrate(roomId: string, forceFresh: boolean = false): Promise<MultiplayerRoom | undefined> {
     let room = this.rooms.get(roomId);
     if ((!room || forceFresh) && this.redisService?.get) {
@@ -466,7 +398,6 @@ export class RoomManager {
             // Update existing in-memory room without breaking object reference
             room.participants = new Map(parsed.participants || []);
             room.spectators = new Set(parsed.spectators || []);
-            if (parsed.allowedUserIds) room.allowedUserIds = parsed.allowedUserIds;
           } else {
             room = {
               ...parsed,
@@ -474,7 +405,6 @@ export class RoomManager {
               expiresAt: new Date(parsed.expiresAt || Date.now() + 3600000),
               participants: new Map(parsed.participants || []),
               spectators: new Set(parsed.spectators || []),
-              allowedUserIds: parsed.allowedUserIds || [],
             };
             this.rooms.set(roomId, room);
           }
@@ -525,14 +455,6 @@ export class RoomManager {
     return this.rooms.get(code) || this.rooms.get(roomId);
   }
 
-  setAllowedUserIds(roomId: string, userIds: string[]) {
-    const room = this.rooms.get(roomId);
-    if (room) {
-      room.allowedUserIds = userIds;
-      this.syncRoomToRedis(room).catch(() => {});
-    }
-  }
-
   // Joins a player with boundary enforcement & Redis lock
   async joinRoom(
     rawRoomId: string,
@@ -550,23 +472,13 @@ export class RoomManager {
       throw new NotFoundException(`Room ${rawRoomId} not found.`);
     }
 
-    // Strict Tournament Heat Player Isolation
-    if (room.allowedUserIds && room.allowedUserIds.length > 0) {
-      const isAllowed = room.allowedUserIds.some((id) => id.toString() === user.userId.toString());
-      if (!isAllowed) {
-        throw new ForbiddenException(
-          'You are not assigned to this tournament heat. Each player can join their own heat only.',
-        );
-      }
-    }
-
     // Check existing participant FIRST (supports returning from Result Page / mid-game lobby return / reconnect)
     if (room.participants.has(user.userId)) {
       const existing = room.participants.get(user.userId)!;
       existing.socketId = socketId;
       existing.disconnectedAt = null;
       if (carId) existing.carId = carId;
-      if (room.state === RoomState.FINISHED && (!room.allowedUserIds || room.allowedUserIds.length === 0)) {
+      if (room.state === RoomState.FINISHED) {
         this.resetRoomForNextContest(room);
       }
       this.updatePlayerPresence(user.userId, room.state === RoomState.IN_PROGRESS && !existing.exitedRace ? 'IN_RACE' : 'IN_LOBBY', room.roomId);
@@ -574,7 +486,7 @@ export class RoomManager {
       return { room, participant: existing };
     }
 
-    if (room.state === RoomState.FINISHED && (!room.allowedUserIds || room.allowedUserIds.length === 0)) {
+    if (room.state === RoomState.FINISHED) {
       this.resetRoomForNextContest(room);
     }
 
@@ -799,7 +711,6 @@ export class RoomManager {
         difficulty: room.difficulty || 'MEDIUM',
         wordCount: room.wordCount || room.passage?.wordCount || 50,
         trackTheme: room.trackTheme || 'neon_city',
-        allowedUserIds: room.allowedUserIds || [],
         state: room.state,
         passage: room.passage,
         participants: Array.from(room.participants.entries()),

@@ -619,7 +619,6 @@ export class AuthService {
       sub: user._id.toString(),
       username: user.username,
       roles: user.roles,
-      organizationId: user.organizationId,
     };
 
     const accessToken = this.jwtService.sign(payload, {

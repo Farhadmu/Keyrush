@@ -44,7 +44,7 @@ export default function AdminConsolePage() {
   const [role, setRole] = useState<AppRole>('PLAYER');
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<
-    'telemetry' | 'users' | 'organizations' | 'tournaments' | 'anticheat' | 'economy' | 'config' | 'audit'
+    'telemetry' | 'users' | 'anticheat' | 'economy' | 'config' | 'audit'
   >('telemetry');
 
   // Telemetry & Health
@@ -56,12 +56,6 @@ export default function AdminConsolePage() {
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState('');
-
-  // Organization Oversight
-  const [organizations, setOrganizations] = useState<any[]>([]);
-
-  // Tournament Oversight
-  const [competitions, setCompetitions] = useState<any[]>([]);
 
   // Audit Logs
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
@@ -128,18 +122,14 @@ export default function AdminConsolePage() {
   const loadConsoleData = async () => {
     setLoading(true);
     try {
-      const [h, u, orgs, comps, logs] = await Promise.all([
+      const [h, u, logs] = await Promise.all([
         api.getHealth().catch(() => null),
         api.getAdminUsers({ limit: 50 }).catch(() => ({ users: [] })),
-        api.getOrganizations().catch(() => []),
-        api.getCompetitions().catch(() => []),
         api.getAuditLogs(50).catch(() => []),
       ]);
 
       setHealthData(h);
       setUsers(u?.users || u || []);
-      setOrganizations(orgs || []);
-      setCompetitions(comps || []);
       setAuditLogs(Array.isArray(logs) ? logs : logs?.logs || []);
     } catch (err: any) {
       setMessage({ text: err.message || 'Error fetching administrative dataset.', error: true });
@@ -192,34 +182,6 @@ export default function AdminConsolePage() {
       handleFilterUsers();
     } catch (err: any) {
       setMessage({ text: err.message || 'Failed to update role.', error: true });
-    }
-  };
-
-  const handleVerifyOrg = async (orgId: string, isVerified: boolean) => {
-    try {
-      await api.verifyOrganization(orgId, isVerified, 'Admin Audit Clearance');
-      setMessage({
-        text: `Organization ${isVerified ? 'VERIFIED' : 'UNVERIFIED'} successfully!`,
-        error: false,
-      });
-      const orgs = await api.getOrganizations().catch(() => []);
-      setOrganizations(orgs || []);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Verification update failed', error: true });
-    }
-  };
-
-  const handleSuspendOrg = async (orgId: string, isSuspended: boolean) => {
-    try {
-      await api.updateOrganizationStatus(orgId, isSuspended, 'Admin Platform Compliance Notice');
-      setMessage({
-        text: `Organization ${isSuspended ? 'SUSPENDED' : 'REACTIVATED'} successfully!`,
-        error: false,
-      });
-      const orgs = await api.getOrganizations().catch(() => []);
-      setOrganizations(orgs || []);
-    } catch (err: any) {
-      setMessage({ text: err.message || 'Suspension update failed', error: true });
     }
   };
 
@@ -322,8 +284,6 @@ export default function AdminConsolePage() {
           {[
             { id: 'telemetry', label: 'Platform Telemetry', icon: Activity },
             { id: 'users', label: `Users (${users.length})`, icon: Users },
-            { id: 'organizations', label: `Organizations (${organizations.length})`, icon: Building },
-            { id: 'tournaments', label: `Tournaments (${competitions.length})`, icon: Trophy },
             {
               id: 'anticheat',
               label: `Anti-Cheat Desk (${quarantineCases.filter((c) => c.status === 'QUARANTINED').length})`,
@@ -416,8 +376,8 @@ export default function AdminConsolePage() {
                   <span className="text-accent font-bold">3 to 7 Players</span>
                 </div>
                 <div className="p-4 rounded-xl bg-surface/60 border border-white/5">
-                  <span className="text-text-muted text-[10px] block">Tournament Participants</span>
-                  <span className="text-amber-400 font-bold">20 to 300 Racers</span>
+                  <span className="text-text-muted text-[10px] block">Anti-Cheat Enforcement</span>
+                  <span className="text-emerald-400 font-bold">Server Authoritative</span>
                 </div>
                 <div className="p-4 rounded-xl bg-surface/60 border border-white/5">
                   <span className="text-text-muted text-[10px] block">Environment</span>
@@ -552,109 +512,7 @@ export default function AdminConsolePage() {
           </div>
         )}
 
-        {/* TAB 3: ORGANIZATION OVERSIGHT */}
-        {activeTab === 'organizations' && (
-          <div className="glass-panel p-6 rounded-2xl border border-white/10 space-y-6">
-            <div>
-              <h3 className="text-base font-bold text-text">Registered Organizations Directory</h3>
-              <p className="text-xs text-text-muted">
-                Audit clubs, verify institutional esports partners, or suspend non-compliant bodies.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {organizations.map((org) => (
-                <div
-                  key={org._id}
-                  className="p-5 rounded-2xl bg-surface/60 border border-white/5 flex flex-col justify-between space-y-4"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center space-x-2">
-                        <h4 className="font-bold text-base text-text">{org.name}</h4>
-                        {org.isVerified ? (
-                          <span className="px-2 py-0.5 rounded bg-emerald-400/20 text-emerald-400 text-[10px] font-bold">
-                            VERIFIED
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded bg-yellow-400/20 text-yellow-400 text-[10px] font-bold">
-                            PENDING VERIFICATION
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-text-muted mt-1">{org.description || 'No description provided.'}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-3 border-t border-white/10 text-xs">
-                    <span className="text-[10px] font-mono text-text-muted">Slug: /{org.slug}</span>
-                    <div className="flex items-center space-x-2">
-                      <button
-                        onClick={() => handleVerifyOrg(org._id, !org.isVerified)}
-                        className={`px-2.5 py-1 rounded text-[10px] font-bold ${
-                          org.isVerified
-                            ? 'bg-yellow-400/20 text-yellow-300'
-                            : 'bg-emerald-400/20 text-emerald-400'
-                        }`}
-                      >
-                        {org.isVerified ? 'Revoke Verification' : 'Verify Organization'}
-                      </button>
-                      <button
-                        onClick={() => handleSuspendOrg(org._id, !org.isSuspended)}
-                        className={`px-2.5 py-1 rounded text-[10px] font-bold ${
-                          org.isSuspended ? 'bg-emerald-400/20 text-emerald-400' : 'bg-danger/20 text-danger'
-                        }`}
-                      >
-                        {org.isSuspended ? 'Unsuspend' : 'Suspend'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 4: TOURNAMENT OVERSIGHT */}
-        {activeTab === 'tournaments' && (
-          <div className="glass-panel p-6 rounded-2xl border border-white/10 space-y-6">
-            <div>
-              <h3 className="text-base font-bold text-text">Global Tournaments Oversight</h3>
-              <p className="text-xs text-text-muted">
-                Inspect live tournaments, brackets, and participant registrations.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4">
-              {competitions.map((comp) => (
-                <div
-                  key={comp._id}
-                  className="p-4 rounded-xl bg-surface/60 border border-white/5 flex items-center justify-between"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center space-x-2">
-                      <h4 className="font-bold text-sm text-text">{comp.title}</h4>
-                      <span className="px-2 py-0.5 rounded bg-accent/10 text-accent text-[10px] font-mono font-bold">
-                        {comp.format}
-                      </span>
-                    </div>
-                    <div className="text-xs text-text-muted font-mono">
-                      Capacity: {comp.registeredCount || 0} / {comp.maxParticipants} racers • Status: {comp.status || 'OPEN'}
-                    </div>
-                  </div>
-                  <Link
-                    href={`/competitions/${comp._id}`}
-                    className="px-3 py-1.5 rounded-lg bg-surface border border-white/10 text-xs font-semibold hover:bg-surface-light text-text"
-                  >
-                    Inspect Bracket
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: ANTI-CHEAT & AI TRUST & SAFETY DESK */}
+        {/* TAB 3: ANTI-CHEAT & AI TRUST & SAFETY DESK */}
         {activeTab === 'anticheat' && (
           <div className="glass-panel p-6 rounded-2xl border border-white/10 space-y-6">
             <div>

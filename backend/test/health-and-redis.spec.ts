@@ -29,8 +29,6 @@ describe('Production Readiness: Health Check & Redis Resilience', () => {
     expect(health.redis).toBeDefined();
     expect(health.limits.multiplayerRoomMin).toBe(3);
     expect(health.limits.multiplayerRoomMax).toBe(7);
-    expect(health.limits.eventParticipantsMin).toBe(20);
-    expect(health.limits.eventParticipantsMax).toBe(300);
   });
 
   it('RedisService operates seamlessly with in-memory caching when Redis is offline', async () => {

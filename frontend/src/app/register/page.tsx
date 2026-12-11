@@ -46,7 +46,7 @@ export default function RegisterPage() {
             <UserPlus className="h-6 w-6" />
           </div>
           <h2 className="mt-4 font-display text-2xl font-bold text-text">Create Racer Account</h2>
-          <p className="mt-1 text-xs text-text-muted">Register to compete in live multiplayer and official tournaments.</p>
+          <p className="mt-1 text-xs text-text-muted">Register to compete in live 3–7 player multiplayer contest rooms and climb the global ladder.</p>
         </div>
 
         {error && (
