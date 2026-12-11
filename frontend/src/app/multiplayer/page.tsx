@@ -37,7 +37,7 @@ const VEHICLE_CLASSES = [
   { id: 'car_cyber_phantom', name: 'Land Cruiser Prado' },
   { id: 'car_solaris_drift', name: 'GMC Hummer EV' },
   { id: 'car_apex_valkyrie', name: 'Venom Lime RS' },
-  { id: 'car_titan_apex', name: 'Titanium Apex GT' },
+  { id: 'car_titan_apex', name: 'Land Rover Defender' },
   { id: 'car_crimson_fury', name: 'Aurum Teardrop GT' },
   { id: 'car_neon_viper', name: 'Cerulean Apex X' },
 ];

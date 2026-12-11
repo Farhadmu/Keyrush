@@ -29,13 +29,13 @@ interface ThreeGarageProps {
 
 const PRESET_COLORS = [
   { name: 'Moonshot Sage', hex: '#6B786F' },
+  { name: 'Pangea Green', hex: '#6B7765' },
   { name: 'Pearl White', hex: '#F3F2EE' },
   { name: 'Cyber Blue', hex: '#3B82F6' },
   { name: 'Neon Purple', hex: '#8B5CF6' },
   { name: 'Solar Gold', hex: '#F59E0B' },
   { name: 'Crimson Red', hex: '#DC2626' },
   { name: 'Cyan Pulse', hex: '#06B6D4' },
-  { name: 'Emerald Volt', hex: '#10B981' },
   { name: 'Midnight Black', hex: '#111827' },
 ];
 
