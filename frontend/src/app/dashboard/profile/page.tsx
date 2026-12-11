@@ -102,10 +102,10 @@ export default function ProfilePage() {
             <h2 className="text-base font-bold text-text">Vehicle Hangar</h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {cars.map((car) => {
               const isSelected = selectedCar === car.id;
-              const isLocked = (profile?.level || 1) < (car.unlockLevel || 1);
+              const isLocked = false;
 
               return (
                 <div

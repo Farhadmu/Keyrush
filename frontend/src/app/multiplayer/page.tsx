@@ -7,7 +7,8 @@ import { api, getCurrentUser, UserSession } from '../../lib/api';
 import { checkGamingAccess } from '../../lib/roleGuard';
 import { getRacingSocket } from '../../lib/socket';
 import ThreeArena from '../../game/three/ThreeArena';
-import { TrackTheme } from '../../game/three/TrackFactory';
+import { TrackTheme, CameraMode, TRACK_THEMES } from '../../game/three/TrackCatalog';
+import { TrackEnvironmentSelector, CameraAngleSelector } from '../../components/RaceSetupSelectors';
 import { RacerVisualState } from '../../game/RacingCanvas';
 import TypingEngine from '../../features/typing/TypingEngine';
 import {
@@ -33,13 +34,12 @@ import {
 } from 'lucide-react';
 
 const VEHICLE_CLASSES = [
-  { id: 'car_cyber_phantom', name: 'Cyber Phantom GT' },
-  { id: 'car_neon_viper', name: 'Neon Viper X' },
-  { id: 'car_solaris_drift', name: 'Solaris Apex' },
-  { id: 'car_crimson_fury', name: 'Crimson Fury RS' },
-  { id: 'car_titan_apex', name: 'Titan Apex EV' },
-  { id: 'car_apex_valkyrie', name: 'Apex Valkyrie' },
-  { id: 'car_vortex_gt', name: 'Vortex GT Esports' },
+  { id: 'car_cyber_phantom', name: 'Land Cruiser Prado' },
+  { id: 'car_solaris_drift', name: 'GMC Hummer EV' },
+  { id: 'car_apex_valkyrie', name: 'Venom Lime RS' },
+  { id: 'car_titan_apex', name: 'Titanium Apex GT' },
+  { id: 'car_crimson_fury', name: 'Aurum Teardrop GT' },
+  { id: 'car_neon_viper', name: 'Cerulean Apex X' },
 ];
 
 function MultiplayerContent() {
@@ -58,6 +58,7 @@ function MultiplayerContent() {
 
   const [racers, setRacers] = useState<RacerVisualState[]>([]);
   const [selectedCar, setSelectedCar] = useState<string>('car_cyber_phantom');
+  const [garageCustomizations, setGarageCustomizations] = useState<Record<string, any>>({});
 
   // Join by Room Code input
   const [joinCodeInput, setJoinCodeInput] = useState('');
@@ -70,7 +71,7 @@ function MultiplayerContent() {
   const [newRoomLanguage, setNewRoomLanguage] = useState('EN');
   const [newRoomDifficulty, setNewRoomDifficulty] = useState('MEDIUM');
   const [newRoomWordCount, setNewRoomWordCount] = useState(50);
-  const [newRoomTrackTheme, setNewRoomTrackTheme] = useState<TrackTheme>('neon_city');
+  const [newRoomTrackTheme, setNewRoomTrackTheme] = useState<TrackTheme>('mountain_peak');
   const [newRoomPrivate, setNewRoomPrivate] = useState(false);
   const [newRoomCustomText, setNewRoomCustomText] = useState('');
   const [useCreateCustomText, setUseCreateCustomText] = useState(false);
@@ -81,7 +82,8 @@ function MultiplayerContent() {
   const [lobbyLanguage, setLobbyLanguage] = useState('EN');
   const [lobbyDifficulty, setLobbyDifficulty] = useState('MEDIUM');
   const [lobbyWordCount, setLobbyWordCount] = useState(50);
-  const [lobbyTrackTheme, setLobbyTrackTheme] = useState<TrackTheme>('neon_city');
+  const [lobbyTrackTheme, setLobbyTrackTheme] = useState<TrackTheme>('mountain_peak');
+  const [cameraMode, setCameraMode] = useState<CameraMode>('elevated');
   const [lobbyPrivate, setLobbyPrivate] = useState(false);
   const [lobbyCustomText, setLobbyCustomText] = useState('');
   const [useLobbyCustomText, setUseLobbyCustomText] = useState(false);
@@ -111,6 +113,15 @@ function MultiplayerContent() {
     loadRooms();
 
     if (user) {
+      api
+        .getMyGarage()
+        .then((g) => {
+          if (g?.customizations) setGarageCustomizations(g.customizations);
+          if (g?.selectedCarId && VEHICLE_CLASSES.some((c) => c.id === g.selectedCarId)) {
+            setSelectedCar(g.selectedCarId);
+          }
+        })
+        .catch(() => {});
       const socket = getRacingSocket();
       if (!socket.connected) {
         socket.connect();
@@ -573,10 +584,13 @@ function MultiplayerContent() {
 
           {/* 1. Car Screen ONLY */}
           <ThreeArena
-            racers={racers}
+            racers={racers.map((r) =>
+              r.isCurrentPlayer ? { ...r, customization: garageCustomizations[r.carId] } : r,
+            )}
             raceStarted={raceStarted}
             countdown={countdown}
-            trackTheme={(activeRoom.trackTheme as TrackTheme) || 'neon_city'}
+            trackTheme={(activeRoom.trackTheme as TrackTheme) || 'mountain_peak'}
+            cameraMode={cameraMode}
             minimalMode={true}
           />
 
@@ -605,12 +619,9 @@ function MultiplayerContent() {
     const readyCount = participants.filter((p: any) => p.isReady).length;
     const raceInProgressOnServer = activeRoom.state === 'IN_PROGRESS';
     const emptySlotCount = Math.max(0, maxSeats - participants.length);
-    const trackNames: Record<string, string> = {
-      neon_city: 'Neon City',
-      cyber_highway: 'Cyber Highway',
-      desert_dunes: 'Desert Dunes',
-      mountain_peak: 'Mountain Peak',
-    };
+    const trackNames: Record<string, string> = Object.fromEntries(
+      TRACK_THEMES.map((t) => [t.id, t.name]),
+    );
 
     const handleCopyInviteLink = () => {
       if (typeof window === 'undefined') return;
@@ -837,25 +848,21 @@ function MultiplayerContent() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-                    <div>
-                      <label className="text-[11px] font-mono font-bold uppercase text-text-muted block mb-1.5">
-                        3D Track Environment
-                      </label>
-                      <select
-                        disabled={raceInProgressOnServer}
-                        value={lobbyTrackTheme}
-                        onChange={(e) => setLobbyTrackTheme(e.target.value as TrackTheme)}
-                        className="w-full rounded-xl border border-white/10 bg-surface-dark px-3 py-2 text-text disabled:opacity-60"
-                      >
-                        <option value="neon_city">Neon City</option>
-                        <option value="cyber_highway">Cyber Highway</option>
-                        <option value="desert_dunes">Desert Dunes</option>
-                        <option value="mountain_peak">Mountain Peak</option>
-                      </select>
-                    </div>
+                  <div className="space-y-4">
+                    <TrackEnvironmentSelector
+                      value={lobbyTrackTheme}
+                      onChange={setLobbyTrackTheme}
+                      disabled={raceInProgressOnServer}
+                      compact={true}
+                    />
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CameraAngleSelector
+                      value={cameraMode}
+                      onChange={setCameraMode}
+                      disabled={raceInProgressOnServer}
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <label className="flex items-center space-x-2 text-xs text-text-muted cursor-pointer">
                         <input
                           type="checkbox"
@@ -912,23 +919,26 @@ function MultiplayerContent() {
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-                  <div className="rounded-xl border border-white/10 bg-surface-dark/80 p-3">
-                    <span className="text-[10px] text-text-dim block">Language</span>
-                    <strong className="text-white">{activeRoom.language || 'EN'}</strong>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+                    <div className="rounded-xl border border-white/10 bg-surface-dark/80 p-3">
+                      <span className="text-[10px] text-text-dim block">Language</span>
+                      <strong className="text-white">{activeRoom.language || 'EN'}</strong>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-surface-dark/80 p-3">
+                      <span className="text-[10px] text-text-dim block">Difficulty</span>
+                      <strong className="text-accent">{activeRoom.difficulty || 'MEDIUM'}</strong>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-surface-dark/80 p-3">
+                      <span className="text-[10px] text-text-dim block">Target Length</span>
+                      <strong className="text-emerald-400">{activeRoom.wordCount || 50} Words</strong>
+                    </div>
+                    <div className="rounded-xl border border-white/10 bg-surface-dark/80 p-3">
+                      <span className="text-[10px] text-text-dim block">3D Track</span>
+                      <strong className="text-white">{trackNames[activeRoom.trackTheme] || 'Alpine Mountain Pass'}</strong>
+                    </div>
                   </div>
-                  <div className="rounded-xl border border-white/10 bg-surface-dark/80 p-3">
-                    <span className="text-[10px] text-text-dim block">Difficulty</span>
-                    <strong className="text-accent">{activeRoom.difficulty || 'MEDIUM'}</strong>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-surface-dark/80 p-3">
-                    <span className="text-[10px] text-text-dim block">Target Length</span>
-                    <strong className="text-emerald-400">{activeRoom.wordCount || 50} Words</strong>
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-surface-dark/80 p-3">
-                    <span className="text-[10px] text-text-dim block">3D Track</span>
-                    <strong className="text-white">{trackNames[activeRoom.trackTheme] || 'Neon City'}</strong>
-                  </div>
+                  <CameraAngleSelector value={cameraMode} onChange={setCameraMode} />
                 </div>
               )}
 
@@ -1254,7 +1264,7 @@ function MultiplayerContent() {
       {/* CREATE CONTEST ROOM MODAL (ORGANIZED PRE-GAME DETAILS SETUP) */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-2xl rounded-3xl border border-primary/30 bg-surface-dark p-6 sm:p-8 shadow-2xl space-y-5 my-6">
+          <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-primary/30 bg-surface-dark p-6 sm:p-8 shadow-2xl space-y-5 my-4">
             <div className="flex items-start justify-between border-b border-white/10 pb-4">
               <div>
                 <div className="inline-flex items-center space-x-1.5 rounded-full bg-accent/10 border border-accent/30 px-2.5 py-0.5 text-[10px] font-mono font-bold text-accent mb-1.5">
@@ -1436,27 +1446,21 @@ function MultiplayerContent() {
                 </div>
               </div>
 
-              {/* Step 3: Track Theme & Your Vehicle */}
+              {/* Step 3: Track Theme (with Demo Pictures), Camera Angle & Your Vehicle */}
               <div className="rounded-2xl border border-white/10 bg-surface/60 p-4 space-y-4">
                 <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-emerald-400">
-                  03 • Track Environment & Hypercar
+                  03 • Track Environment, Camera & Hypercar
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-semibold text-text block mb-1.5">3D Track Environment</label>
-                    <select
-                      value={newRoomTrackTheme}
-                      onChange={(e) => setNewRoomTrackTheme(e.target.value as TrackTheme)}
-                      className="w-full rounded-xl border border-white/10 bg-surface-dark px-3 py-2.5 text-xs text-text focus:border-primary focus:outline-none"
-                    >
-                      <option value="neon_city">Neon City</option>
-                      <option value="cyber_highway">Cyber Highway</option>
-                      <option value="desert_dunes">Desert Dunes</option>
-                      <option value="mountain_peak">Mountain Peak</option>
-                    </select>
-                  </div>
+                <TrackEnvironmentSelector
+                  value={newRoomTrackTheme}
+                  onChange={setNewRoomTrackTheme}
+                  compact={true}
+                />
 
+                <CameraAngleSelector value={cameraMode} onChange={setCameraMode} />
+
+                <div className="grid grid-cols-1 gap-3">
                   <div>
                     <label className="text-xs font-semibold text-text block mb-1.5">Your Hypercar</label>
                     <select

@@ -56,12 +56,15 @@ export default function GaragePage() {
 
       if (carsData && Array.isArray(carsData)) {
         setCars(carsData);
+        setUnlockedCars(carsData.map((c: GarageCarItem) => c.id));
       }
 
       if (garageData) {
         setSelectedCarId(garageData.selectedCarId || 'car_cyber_phantom');
         setActiveViewingCarId(garageData.selectedCarId || 'car_cyber_phantom');
-        setUnlockedCars(garageData.unlockedCars || ['car_cyber_phantom']);
+        if (Array.isArray(garageData.unlockedCars) && garageData.unlockedCars.length > 0) {
+          setUnlockedCars(garageData.unlockedCars);
+        }
         setCustomizations(garageData.customizations || {});
         setUserStats({
           level: garageData.level || 1,
@@ -171,9 +174,9 @@ export default function GaragePage() {
               </div>
 
               {/* Vehicle Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {cars.map((c) => {
-                  const unlocked = unlockedCars.includes(c.id);
+                  const unlocked = true;
                   const isEquipped = selectedCarId === c.id;
                   const isViewing = activeViewingCarId === c.id;
 
@@ -198,12 +201,12 @@ export default function GaragePage() {
                             <CheckCircle className="w-3 h-3" />
                             <span>EQUIPPED</span>
                           </span>
-                        ) : !unlocked ? (
-                          <span className="flex items-center space-x-1 text-[10px] font-bold text-warning bg-warning/15 px-2 py-0.5 rounded-full border border-warning/30">
-                            <Lock className="w-3 h-3" />
-                            <span>LVL {c.unlockLevel}</span>
+                        ) : (
+                          <span className="flex items-center space-x-1 text-[10px] font-bold text-accent bg-accent/15 px-2 py-0.5 rounded-full border border-accent/30">
+                            <Sparkles className="w-3 h-3" />
+                            <span>UNLOCKED</span>
                           </span>
-                        ) : null}
+                        )}
                       </div>
 
                       {/* Car Name & Specs */}

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import ThreeArena from '../../game/three/ThreeArena';
-import { TrackTheme } from '../../game/three/TrackFactory';
+import { TrackTheme, CameraMode, TRACK_THEMES, CAMERA_PRESETS } from '../../game/three/TrackCatalog';
+import { TrackEnvironmentSelector, CameraAngleSelector } from '../../components/RaceSetupSelectors';
 import { RacerVisualState } from '../../game/RacingCanvas';
 import TypingEngine from '../../features/typing/TypingEngine';
 import { api, getCurrentUser } from '../../lib/api';
@@ -29,13 +31,12 @@ import {
 import confetti from 'canvas-confetti';
 
 const VEHICLE_CLASSES = [
-  { id: 'car_cyber_phantom', name: 'Cyber Phantom GT' },
-  { id: 'car_neon_viper', name: 'Neon Viper X' },
-  { id: 'car_solaris_drift', name: 'Solaris Apex' },
-  { id: 'car_crimson_fury', name: 'Crimson Fury RS' },
-  { id: 'car_titan_apex', name: 'Titan Apex EV' },
-  { id: 'car_apex_valkyrie', name: 'Apex Valkyrie' },
-  { id: 'car_vortex_gt', name: 'Vortex GT Esports' },
+  { id: 'car_cyber_phantom', name: 'Land Cruiser Prado' },
+  { id: 'car_solaris_drift', name: 'GMC Hummer EV' },
+  { id: 'car_apex_valkyrie', name: 'Venom Lime RS' },
+  { id: 'car_titan_apex', name: 'Titanium Apex GT' },
+  { id: 'car_crimson_fury', name: 'Aurum Teardrop GT' },
+  { id: 'car_neon_viper', name: 'Cerulean Apex X' },
 ];
 
 const BOT_NAME_PREFIXES = [
@@ -139,11 +140,12 @@ export default function PracticePage() {
   const [customGridInput, setCustomGridInput] = useState<string>('4');
   const [showCustomGrid, setShowCustomGrid] = useState<boolean>(false);
   const [playerStartingSlot, setPlayerStartingSlot] = useState<number>(1);
-  const [trackTheme, setTrackTheme] = useState<TrackTheme>('neon_city');
-  const [cameraMode, setCameraMode] = useState<'chase' | 'hood'>('chase');
+  const [trackTheme, setTrackTheme] = useState<TrackTheme>('mountain_peak');
+  const [cameraMode, setCameraMode] = useState<CameraMode>('elevated');
 
   const [playerName, setPlayerName] = useState<string>('You');
   const [playerCar, setPlayerCar] = useState<string>('car_cyber_phantom');
+  const [garageCustomizations, setGarageCustomizations] = useState<Record<string, any>>({});
 
   const [passage, setPassage] = useState<{
     id: string;
@@ -188,6 +190,15 @@ export default function PracticePage() {
       setRacers((prev) =>
         prev.map((r) => (r.isCurrentPlayer ? { ...r, username: user.username } : r)),
       );
+      api
+        .getMyGarage()
+        .then((g) => {
+          if (g?.customizations) setGarageCustomizations(g.customizations);
+          if (g?.selectedCarId && VEHICLE_CLASSES.some((c) => c.id === g.selectedCarId)) {
+            setPlayerCar(g.selectedCarId);
+          }
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -568,7 +579,9 @@ export default function PracticePage() {
 
           {/* 1. Car Screen ONLY (no extra toolbars, headers, minimaps, or stats) */}
           <ThreeArena
-            racers={racers}
+            racers={racers.map((r) =>
+              r.isCurrentPlayer ? { ...r, customization: garageCustomizations[r.carId] } : r,
+            )}
             trackLength={Math.max(240, Math.min(450, targetWordCount * 2.5))}
             raceStarted={raceStarted}
             countdown={countdown}
@@ -699,13 +712,8 @@ export default function PracticePage() {
   // PHASE 1: ORGANIZED PRACTICE ROOM DETAILS SETUP SCREEN (BEFORE GAME STARTS)
   // =========================================================================
   const selectedCarObj = VEHICLE_CLASSES.find((c) => c.id === playerCar) || VEHICLE_CLASSES[0];
-  const trackMeta: { id: TrackTheme; name: string; desc: string; dot: string }[] = [
-    { id: 'neon_city', name: 'Neon City', desc: 'Night metropolis circuit', dot: 'bg-cyan-400' },
-    { id: 'cyber_highway', name: 'Cyber Highway', desc: 'Expressway high-speed deck', dot: 'bg-blue-500' },
-    { id: 'desert_dunes', name: 'Desert Dunes', desc: 'Warm dusk canyon run', dot: 'bg-amber-400' },
-    { id: 'mountain_peak', name: 'Mountain Peak', desc: 'High-altitude alpine ridge', dot: 'bg-emerald-400' },
-  ];
-  const activeTrackName = trackMeta.find((t) => t.id === trackTheme)?.name || 'Neon City';
+  const activeTrackName = TRACK_THEMES.find((t) => t.id === trackTheme)?.name || 'Alpine Mountain Pass';
+  const activeCameraName = CAMERA_PRESETS.find((c) => c.id === cameraMode)?.shortLabel || 'High Chase';
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
@@ -1056,62 +1064,11 @@ export default function PracticePage() {
               </div>
             </div>
 
-            {/* Track Theme Cards */}
-            <div className="space-y-2">
-              <label className="text-xs font-mono font-bold text-text-muted uppercase tracking-wider block">
-                3D Track Environment
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {trackMeta.map((theme) => (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => setTrackTheme(theme.id)}
-                    className={`rounded-xl border p-3 text-left transition-all ${
-                      trackTheme === theme.id
-                        ? 'border-accent bg-accent/10 shadow-sm shadow-accent/20'
-                        : 'border-white/10 bg-surface-dark/70 hover:border-white/25'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <span className={`h-2.5 w-2.5 rounded-full ${theme.dot}`} />
-                      <span className={`text-xs font-bold ${trackTheme === theme.id ? 'text-text' : 'text-text-muted'}`}>
-                        {theme.name}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-text-dim mt-1">{theme.desc}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            {/* Track Theme Cards with Demo Pics */}
+            <TrackEnvironmentSelector value={trackTheme} onChange={setTrackTheme} />
 
-            {/* Camera Perspective */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <span className="text-xs font-mono font-bold text-text-muted uppercase tracking-wider flex items-center space-x-1.5">
-                <Camera className="h-3.5 w-3.5 text-primary" />
-                <span>Camera Perspective</span>
-              </span>
-              <div className="flex rounded-xl border border-white/10 bg-surface-dark p-1 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setCameraMode('chase')}
-                  className={`rounded-lg px-4 py-1.5 transition ${
-                    cameraMode === 'chase' ? 'bg-primary text-white font-bold' : 'text-text-muted hover:text-text'
-                  }`}
-                >
-                  Chase Camera
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCameraMode('hood')}
-                  className={`rounded-lg px-4 py-1.5 transition ${
-                    cameraMode === 'hood' ? 'bg-primary text-white font-bold' : 'text-text-muted hover:text-text'
-                  }`}
-                >
-                  Hood Camera
-                </button>
-              </div>
-            </div>
+            {/* Camera Angle & Height Perspective */}
+            <CameraAngleSelector value={cameraMode} onChange={setCameraMode} />
           </div>
 
           {/* SECTION 03: VEHICLE SELECTION */}
@@ -1123,7 +1080,13 @@ export default function PracticePage() {
                 </span>
                 <h2 className="font-display text-base font-bold text-text">Select Your Hypercar</h2>
               </div>
-              <Car className="h-4 w-4 text-emerald-400" />
+              <Link
+                href="/garage"
+                className="inline-flex items-center space-x-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary hover:text-white transition"
+              >
+                <Car className="h-3.5 w-3.5" />
+                <span>Customize in 3D Garage</span>
+              </Link>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
@@ -1197,8 +1160,8 @@ export default function PracticePage() {
                 <span className="font-bold text-text">{gridSize} Cars (Lane #{playerStartingSlot})</span>
               </div>
               <div className="flex items-center justify-between py-1.5">
-                <span className="text-text-muted">Environment</span>
-                <span className="font-bold text-text">{activeTrackName} ({cameraMode})</span>
+                <span className="text-text-muted">Environment & Cam</span>
+                <span className="font-bold text-text">{activeTrackName} ({activeCameraName})</span>
               </div>
             </div>
 
