@@ -12,6 +12,16 @@ export interface RacerVisualState {
   rankPosition: number;
   finished: boolean;
   isCurrentPlayer?: boolean;
+  customization?: {
+    paintColor?: string;
+    finish?: 'gloss' | 'matte' | 'metallic' | 'chrome' | 'iridescent';
+    rimStyle?: 'standard' | 'aeroblade' | 'cybermesh' | 'carbon_deep' | 'hummer_cnc';
+    rimColor?: string;
+    spoiler?: 'none' | 'sport' | 'gt_wing' | 'cyber_spoiler';
+    underglow?: boolean;
+    underglowColor?: string;
+    nitroFlameColor?: string;
+  };
 }
 
 interface RacingCanvasProps {
