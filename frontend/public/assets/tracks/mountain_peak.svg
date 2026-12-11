@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="65%" stop-color="#BAE6FD"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#sky)"/>
+  <circle cx="255" cy="40" r="18" fill="#FEF08A" opacity="0.9"/>
+  <path d="M0 112 L55 58 L112 112 Z" fill="#475569"/>
+  <path d="M40 73 L55 58 L70 73 L61 70 L55 76 L49 70 Z" fill="#F8FAFC"/>
+  <path d="M90 112 L152 46 L218 112 Z" fill="#334155"/>
+  <path d="M132 67 L152 46 L172 67 L160 63 L152 70 L144 63 Z" fill="#FFFFFF"/>
+  <path d="M195 112 L262 54 L320 108 L320 112 Z" fill="#475569"/>
+  <path d="M244 70 L262 54 L280 70 L269 67 L262 73 L254 67 Z" fill="#F8FAFC"/>
+  <rect y="106" width="320" height="74" fill="#15803D"/>
+  <path d="M20 114 L30 82 L40 114 Z M42 118 L52 88 L62 118 Z M268 116 L278 82 L288 116 Z M292 112 L302 86 L312 112 Z" fill="#065F46"/>
+  <polygon points="130,106 190,106 270,180 50,180" fill="url(#road)"/>
+  <line x1="160" y1="108" x2="160" y2="178" stroke="#FACC15" stroke-width="2.5" stroke-dasharray="10 7"/>
+  <line x1="132" y1="106" x2="62" y2="180" stroke="#F8FAFC" stroke-width="2.5"/>
+  <line x1="188" y1="106" x2="258" y2="180" stroke="#F8FAFC" stroke-width="2.5"/>
+</svg>
