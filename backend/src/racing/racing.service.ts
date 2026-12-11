@@ -24,80 +24,69 @@ export class RacingService {
   private readonly cars: CarCatalogItem[] = [
     {
       id: 'car_cyber_phantom',
-      name: 'Cyber Phantom GT',
-      category: 'Hyper-EV',
-      description: 'Streamlined aerodynamic chassis engineered for sub-millisecond throttle response.',
-      topSpeedKmh: 360,
+      name: 'Land Cruiser Prado',
+      category: 'Luxury 4x4 SUV',
+      description: 'Pearl-white Land Cruiser Prado SUV with heritage mesh grille, kicked-up beltline, roof rails, side steps, and matte-black alloys.',
+      topSpeedKmh: 380,
       nitroColor: '#00f0ff',
-      primaryColor: '#3b82f6',
-      accentColor: '#60a5fa',
+      primaryColor: '#f3f2ee',
+      accentColor: '#1e293b',
+      unlockLevel: 1,
+    },
+    {
+      id: 'car_solaris_drift',
+      name: 'GMC Hummer EV',
+      category: 'Electric 4x4 SUV',
+      description: 'Moonshot-green GMC Hummer EV SUV featuring full-width illuminated grille lightbar, silver skid shield, amber roof markers, and 35-inch off-road tires.',
+      topSpeedKmh: 385,
+      nitroColor: '#f59e0b',
+      primaryColor: '#6b786f',
+      accentColor: '#1e293b',
+      unlockLevel: 1,
+    },
+    {
+      id: 'car_apex_valkyrie',
+      name: 'Venom Lime RS',
+      category: 'GT Coupe',
+      description: 'Acid-lime widebody coupe with twin recessed hood extractors, black 10-spoke alloys, and competition GT wing.',
+      topSpeedKmh: 375,
+      nitroColor: '#a3e635',
+      primaryColor: '#a3e635',
+      accentColor: '#111827',
+      unlockLevel: 1,
+    },
+    {
+      id: 'car_titan_apex',
+      name: 'Titanium Apex GT',
+      category: 'Twin-Turbo GT',
+      description: 'Metallic titanium coupe sculpted with twin hood extractor vents, drilled rotors, and machined Y-spoke wheels.',
+      topSpeedKmh: 382,
+      nitroColor: '#38bdf8',
+      primaryColor: '#cbd5e1',
+      accentColor: '#334155',
+      unlockLevel: 1,
+    },
+    {
+      id: 'car_crimson_fury',
+      name: 'Aurum Teardrop GT',
+      category: 'Grand Hypercar',
+      description: 'Champagne-gold teardrop hypercar with wraparound panoramic cockpit glass and forged champagne Y-spoke rims.',
+      topSpeedKmh: 390,
+      nitroColor: '#fbbf24',
+      primaryColor: '#d4b475',
+      accentColor: '#1c1917',
       unlockLevel: 1,
     },
     {
       id: 'car_neon_viper',
-      name: 'Neon Viper X',
-      category: 'Esports Prototype',
-      description: 'Ultra-lightweight graphene body with twin plasma thrust exhausts.',
-      topSpeedKmh: 375,
-      nitroColor: '#a855f7',
-      primaryColor: '#8b5cf6',
-      accentColor: '#c084fc',
-      unlockLevel: 5,
-    },
-    {
-      id: 'car_solaris_drift',
-      name: 'Solaris Apex',
-      category: 'Grand Tourer',
-      description: 'Gold-alloy plated hypercar tuned for flawless high-speed highway sprints.',
-      topSpeedKmh: 350,
-      nitroColor: '#eab308',
-      primaryColor: '#f59e0b',
-      accentColor: '#fbbf24',
-      unlockLevel: 10,
-    },
-    {
-      id: 'car_crimson_fury',
-      name: 'Crimson Fury RS',
-      category: 'Track Beast',
-      description: 'Raw aerodynamic downforce with active aero stabilizers.',
-      topSpeedKmh: 380,
-      nitroColor: '#ef4444',
-      primaryColor: '#dc2626',
-      accentColor: '#f87171',
-      unlockLevel: 20,
-    },
-    {
-      id: 'car_titan_apex',
-      name: 'Titan Apex EV',
-      category: 'Electric Prototype',
-      description: 'Zero-emission extreme downforce racecar with dual active floor venturis.',
-      topSpeedKmh: 370,
-      nitroColor: '#06b6d4',
+      name: 'Cerulean Apex X',
+      category: 'Mid-Engine Pro',
+      description: 'Electric-blue aerodynamic supercar featuring black honeycomb bumper grilles and signature crimson center-lock hubs.',
+      topSpeedKmh: 388,
+      nitroColor: '#38bdf8',
       primaryColor: '#0ea5e9',
-      accentColor: '#38bdf8',
-      unlockLevel: 25,
-    },
-    {
-      id: 'car_apex_valkyrie',
-      name: 'Apex Valkyrie',
-      category: 'Futuristic Hypercar',
-      description: 'Le Mans prototype inspired chassis featuring active central stabilization fin.',
-      topSpeedKmh: 385,
-      nitroColor: '#10b981',
-      primaryColor: '#059669',
-      accentColor: '#34d399',
-      unlockLevel: 35,
-    },
-    {
-      id: 'car_vortex_gt',
-      name: 'Vortex GT Esports',
-      category: 'Esports Special Edition',
-      description: 'Grandmaster championship machine with tuned telemetry and cyber livery.',
-      topSpeedKmh: 390,
-      nitroColor: '#ec4899',
-      primaryColor: '#db2777',
-      accentColor: '#f472b6',
-      unlockLevel: 50,
+      accentColor: '#ef4444',
+      unlockLevel: 1,
     },
   ];
 
@@ -228,18 +217,19 @@ export class RacingService {
   }
 
   async getUserGarage(userId: string) {
+    const allCarIds = this.cars.map((c) => c.id);
     if (!Types.ObjectId.isValid(userId)) {
       return {
         selectedCarId: 'car_cyber_phantom',
-        unlockedCars: ['car_cyber_phantom'],
+        unlockedCars: allCarIds,
         allCars: this.cars,
         customizations: {},
       };
     }
     const profile = await this.profileModel.findOne({ userId: new Types.ObjectId(userId) });
-    const unlocked = profile?.unlockedCars && profile.unlockedCars.length > 0 
-      ? profile.unlockedCars 
-      : ['car_cyber_phantom'];
+    const selected = profile?.selectedCarId && this.cars.some((c) => c.id === profile.selectedCarId)
+      ? profile.selectedCarId
+      : 'car_cyber_phantom';
 
     const customizationsDocs = this.customizationModel
       ? await this.customizationModel.find({ userId: new Types.ObjectId(userId) })
@@ -251,8 +241,8 @@ export class RacingService {
     }
 
     return {
-      selectedCarId: profile?.selectedCarId || 'car_cyber_phantom',
-      unlockedCars: unlocked,
+      selectedCarId: selected,
+      unlockedCars: allCarIds,
       allCars: this.cars,
       customizations,
       eloRating: profile?.eloRating || 1000,
@@ -368,10 +358,10 @@ export class RacingService {
             profile.eloRating = Math.max(100, (profile.eloRating || 1000) + delta);
             profile.eloTier = this.getEloTier(profile.eloRating);
 
-            // Unlock cars based on level progression
-            if (!profile.unlockedCars) profile.unlockedCars = ['car_cyber_phantom'];
+            // Ensure all cars remain unlocked for all players
+            if (!profile.unlockedCars) profile.unlockedCars = [];
             for (const car of this.cars) {
-              if (profile.level >= car.unlockLevel && !profile.unlockedCars.includes(car.id)) {
+              if (!profile.unlockedCars.includes(car.id)) {
                 profile.unlockedCars.push(car.id);
               }
             }
