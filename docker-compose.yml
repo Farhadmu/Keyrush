@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  keyrush-mongo:
+    image: mongo:7.0
+    container_name: keyrush-mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: keyrush
+    volumes:
+      - mongo-data:/data/db
+
+  keyrush-redis:
+    image: redis:7.2-alpine
+    container_name: keyrush-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+  keyrush-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: keyrush-backend
+    restart: always
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      MONGODB_URI: mongodb://keyrush-mongo:27017/keyrush
+      REDIS_HOST: keyrush-redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-dev_jwt_secret_min_32_characters_long_12345}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_jwt_refresh_secret_min_32_characters_12345}
+      CERTIFICATE_SIGNING_SECRET: ${CERTIFICATE_SIGNING_SECRET:-dev_cert_signing_secret_min_32_chars_12345}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+    depends_on:
+      - keyrush-mongo
+      - keyrush-redis
+
+  keyrush-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: keyrush-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+    depends_on:
+      - keyrush-backend
+
+volumes:
+  mongo-data:
+  redis-data:
