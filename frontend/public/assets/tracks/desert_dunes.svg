@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" fill="none">
+  <defs>
+    <linearGradient id="dSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="55%" stop-color="#FB923C"/>
+      <stop offset="100%" stop-color="#FDE68A"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#dSky)"/>
+  <circle cx="160" cy="76" r="24" fill="#FEF08A" opacity="0.9"/>
+  <polygon points="0,104 38,66 86,66 112,104" fill="#9A3412"/>
+  <polygon points="212,104 242,60 296,60 320,96 320,104" fill="#7C2D12"/>
+  <path d="M0 104 Q80 90 160 104 Q240 116 320 100 L320 180 L0 180 Z" fill="#D97706"/>
+  <path d="M0 118 Q95 104 185 118 L320 115 L320 180 L0 180 Z" fill="#B45309" opacity="0.65"/>
+  <polygon points="128,104 192,104 268,180 52,180" fill="#27272A"/>
+  <line x1="160" y1="106" x2="160" y2="178" stroke="#FBBF24" stroke-width="2.5" stroke-dasharray="10 7"/>
+  <path d="M44 134 L44 98 M44 114 L34 114 L34 104 M44 108 L54 108 L54 99" stroke="#166534" stroke-width="4" stroke-linecap="round"/>
+  <path d="M276 138 L276 105 M276 120 L266 120 L266 110" stroke="#166534" stroke-width="4" stroke-linecap="round"/>
+</svg>
