@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" fill="none">
+  <defs>
+    <linearGradient id="silverBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E2E8F0" />
+      <stop offset="100%" stop-color="#94A3B8" />
+    </linearGradient>
+  </defs>
+  <ellipse cx="80" cy="61" rx="64" ry="8" fill="#0F172A" opacity="0.45" />
+  <path d="M14 52 L28 38 L58 26 L98 26 L142 39 L150 51 L138 56 L18 56 Z" fill="url(#silverBody)" />
+  <path d="M12 31 L28 31 L24 36 L14 36 Z" fill="#18181B" />
+  <line x1="20" y1="36" x2="22" y2="41" stroke="#18181B" stroke-width="2" />
+  <path d="M55 29 L92 29 L106 38 L49 39 Z" fill="#0F172A" stroke="#CBD5E1" stroke-width="1" />
+  <path d="M62 41 L82 41 L78 50 L58 50 Z" fill="#18181B" />
+  <path d="M132 42 L145 45" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+  <circle cx="42" cy="56" r="11" fill="#090D16" stroke="#CBD5E1" stroke-width="3" />
+  <circle cx="42" cy="56" r="4" fill="#E2E8F0" />
+  <circle cx="122" cy="56" r="11" fill="#090D16" stroke="#CBD5E1" stroke-width="3" />
+  <circle cx="122" cy="56" r="4" fill="#E2E8F0" />
+</svg>
