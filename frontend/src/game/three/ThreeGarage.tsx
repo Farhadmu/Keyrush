@@ -3,7 +3,8 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import * as THREE from 'three';
 import { VehicleFactory, VehicleCustomizationConfig } from './VehicleFactory';
-import { Palette, Sparkles, Sliders, ShieldCheck, Check, RotateCw, ZoomIn, ZoomOut, Flame } from 'lucide-react';
+import { ExhaustSmokeSystem, createStudioEnvMap } from './ExhaustSmokeSystem';
+import { Palette, Sparkles, Sliders, ShieldCheck, Check, RotateCw, ZoomIn, ZoomOut, Flame, Wind } from 'lucide-react';
 
 export interface GarageCarItem {
   id: string;
@@ -27,15 +28,15 @@ interface ThreeGarageProps {
 }
 
 const PRESET_COLORS = [
+  { name: 'Moonshot Sage', hex: '#6B786F' },
+  { name: 'Pearl White', hex: '#F3F2EE' },
   { name: 'Cyber Blue', hex: '#3B82F6' },
   { name: 'Neon Purple', hex: '#8B5CF6' },
   { name: 'Solar Gold', hex: '#F59E0B' },
   { name: 'Crimson Red', hex: '#DC2626' },
   { name: 'Cyan Pulse', hex: '#06B6D4' },
   { name: 'Emerald Volt', hex: '#10B981' },
-  { name: 'Hot Pink', hex: '#EC4899' },
   { name: 'Midnight Black', hex: '#111827' },
-  { name: 'Pure White', hex: '#F8FAFC' },
 ];
 
 const FINISH_OPTIONS: Array<{ id: VehicleCustomizationConfig['finish']; name: string }> = [
@@ -53,10 +54,19 @@ const SPOILER_OPTIONS: Array<{ id: VehicleCustomizationConfig['spoiler']; name: 
   { id: 'cyber_spoiler', name: 'Cyber Split' },
 ];
 
+const RIM_STYLES: Array<{ id: VehicleCustomizationConfig['rimStyle']; name: string }> = [
+  { id: 'standard', name: 'Twin-Spoke Alloy' },
+  { id: 'aeroblade', name: 'AeroBlade Turbine' },
+  { id: 'cybermesh', name: 'CyberMesh 14-Spoke' },
+  { id: 'carbon_deep', name: 'Carbon Deep-Dish' },
+  { id: 'hummer_cnc', name: 'CNC 4x4 Star Gear' },
+];
+
 const RIM_COLORS = [
   { name: 'Titanium Silver', hex: '#E2E8F0' },
   { name: 'Gloss Black', hex: '#0F172A' },
   { name: 'Burnished Gold', hex: '#F59E0B' },
+  { name: 'Champagne Alloy', hex: '#D4B475' },
   { name: 'Neon Cyan', hex: '#00F0FF' },
   { name: 'Crimson Red', hex: '#EF4444' },
 ];
@@ -77,18 +87,42 @@ export default function ThreeGarage({
   const [notification, setNotification] = useState<string | null>(null);
   const [autoRotate, setAutoRotate] = useState<boolean>(true);
   const [nitroPreview, setNitroPreview] = useState<boolean>(false);
+  const [exhaustPreview, setExhaustPreview] = useState<boolean>(false);
+
+  const nitroPreviewRef = useRef<boolean>(false);
+  nitroPreviewRef.current = nitroPreview;
+  const exhaustPreviewRef = useRef<boolean>(false);
+  exhaustPreviewRef.current = exhaustPreview;
+  const autoRotateRef = useRef<boolean>(true);
+  autoRotateRef.current = autoRotate;
+  const smokeSystemRef = useRef<ExhaustSmokeSystem | null>(null);
+
+  const buildCarDefaultConfig = useCallback(
+    (targetCar: GarageCarItem, saved?: VehicleCustomizationConfig): VehicleCustomizationConfig => {
+      const defaults = VehicleFactory.getDefaultConfigForCar(targetCar.id);
+      return {
+        paintColor: saved?.paintColor || targetCar.primaryColor || defaults.paintColor,
+        finish: saved?.finish || defaults.finish,
+        spoiler: saved?.spoiler || defaults.spoiler,
+        rimStyle: saved?.rimStyle || defaults.rimStyle,
+        rimColor: saved?.rimColor || defaults.rimColor,
+        underglow: saved?.underglow ?? false,
+        underglowColor: saved?.underglowColor || targetCar.nitroColor || '#00F0FF',
+        nitroFlameColor: saved?.nitroFlameColor || targetCar.nitroColor || '#00F0FF',
+      };
+    },
+    [],
+  );
 
   // Customization state
-  const [customization, setCustomization] = useState<VehicleCustomizationConfig>({
-    paintColor: initialCustomization?.paintColor || car.primaryColor || '#3B82F6',
-    finish: initialCustomization?.finish || 'metallic',
-    spoiler: initialCustomization?.spoiler || 'gt_wing',
-    rimStyle: initialCustomization?.rimStyle || 'standard',
-    rimColor: initialCustomization?.rimColor || '#E2E8F0',
-    underglow: initialCustomization?.underglow ?? true,
-    underglowColor: initialCustomization?.underglowColor || car.nitroColor || '#00F0FF',
-    nitroFlameColor: initialCustomization?.nitroFlameColor || car.nitroColor || '#00F0FF',
-  });
+  const [customization, setCustomization] = useState<VehicleCustomizationConfig>(() =>
+    buildCarDefaultConfig(car, initialCustomization),
+  );
+
+  // Keep showroom synced with each car's authentic default styling when switching cars
+  useEffect(() => {
+    setCustomization(buildCarDefaultConfig(car, initialCustomization));
+  }, [car, initialCustomization, buildCarDefaultConfig]);
 
   // Three.js instances ref
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -149,26 +183,42 @@ export default function ThreeGarage({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
     rendererRef.current = renderer;
+
+    const studioEnv = createStudioEnvMap(renderer);
+    if (studioEnv) {
+      scene.environment = studioEnv;
+    }
 
     mountRef.current.appendChild(renderer.domElement);
 
-    // Studio Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    // Clean High-Contrast Automotive Studio Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.0);
     scene.add(ambientLight);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
-    keyLight.position.set(5, 8, 5);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
+    keyLight.position.set(6, 9, 6);
     keyLight.castShadow = true;
     scene.add(keyLight);
 
-    const cyanRim = new THREE.DirectionalLight(0x06b6d4, 1.2);
-    cyanRim.position.set(-6, 4, -4);
-    scene.add(cyanRim);
+    const fillLight = new THREE.DirectionalLight(0xf1f5f9, 1.0);
+    fillLight.position.set(-7, 5, 4);
+    scene.add(fillLight);
 
-    const purpleRim = new THREE.DirectionalLight(0x8b5cf6, 1.0);
-    purpleRim.position.set(4, 3, -6);
-    scene.add(purpleRim);
+    const rimBackLight = new THREE.DirectionalLight(0xdbeafe, 1.15);
+    rimBackLight.position.set(2, 4, -7);
+    scene.add(rimBackLight);
+
+    const lowWheelFill = new THREE.DirectionalLight(0xf1f5f9, 0.85);
+    lowWheelFill.position.set(5, 0.9, 6);
+    scene.add(lowWheelFill);
+
+    // Pooled Sports-Car Exhaust Smoke for Showroom Engine Rev
+    const smokeSystem = new ExhaustSmokeSystem(160);
+    scene.add(smokeSystem.group);
+    smokeSystemRef.current = smokeSystem;
 
     // Showroom Turntable Floor
     const floorGeom = new THREE.CylinderGeometry(4.2, 4.2, 0.15, 48);
@@ -270,13 +320,23 @@ export default function ThreeGarage({
 
     // Animation Loop
     let animId: number;
+    const clock = new THREE.Clock();
     const animate = () => {
       animId = requestAnimationFrame(animate);
+      const delta = Math.min(0.1, clock.getDelta());
+      const elapsedTime = clock.getElapsedTime();
 
-      if (autoRotate && !orbit.isDragging) {
+      if (autoRotateRef.current && !orbit.isDragging) {
         orbit.theta += 0.0035;
         updateCameraPos();
       }
+
+      if (vehicleGroupRef.current && (exhaustPreviewRef.current || nitroPreviewRef.current)) {
+        const revSpeed = nitroPreviewRef.current ? 160 : 75;
+        VehicleFactory.updateVehicleDynamics(vehicleGroupRef.current, revSpeed, 2, delta, elapsedTime);
+        smokeSystem.emitFromVehicle('garage_preview', vehicleGroupRef.current, revSpeed, nitroPreviewRef.current, delta);
+      }
+      smokeSystem.update(delta);
 
       renderer.render(scene, camera);
     };
@@ -303,6 +363,13 @@ export default function ThreeGarage({
       dom.removeEventListener('touchstart', onTouchStart);
       dom.removeEventListener('touchmove', onTouchMove);
       dom.removeEventListener('touchend', onTouchEnd);
+      if (smokeSystemRef.current) {
+        smokeSystemRef.current.dispose();
+        smokeSystemRef.current = null;
+      }
+      if (studioEnv) {
+        studioEnv.dispose();
+      }
       if (mountRef.current && renderer.domElement) {
         mountRef.current.removeChild(renderer.domElement);
       }
@@ -395,6 +462,19 @@ export default function ThreeGarage({
           >
             <RotateCw className={`w-4 h-4 ${autoRotate ? 'animate-spin' : ''}`} style={{ animationDuration: '6s' }} />
             <span>Spin</span>
+          </button>
+
+          <button
+            onClick={() => setExhaustPreview(!exhaustPreview)}
+            className={`p-2 rounded-lg backdrop-blur-md border text-xs font-medium transition flex items-center space-x-1.5 ${
+              exhaustPreview
+                ? 'bg-slate-200/20 border-slate-300/50 text-white ring-2 ring-white/20'
+                : 'bg-surface/80 border-white/10 text-text-muted hover:text-white'
+            }`}
+            title="Preview Sports Exhaust Smoke"
+          >
+            <Wind className="w-4 h-4" />
+            <span>Exhaust</span>
           </button>
 
           <button
@@ -629,27 +709,50 @@ export default function ThreeGarage({
         {/* Tab Content: Rims */}
         {activeTab === 'rims' && (
           <div className="space-y-4 animate-fade-in">
-            <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block">
-              Alloy Wheel Finish
-            </label>
-            <div className="space-y-2">
-              {RIM_COLORS.map((r) => (
-                <button
-                  key={r.hex}
-                  onClick={() => handleUpdate({ rimColor: r.hex })}
-                  className={`w-full py-2.5 px-4 rounded-xl border text-xs font-medium flex items-center justify-between transition ${
-                    customization.rimColor === r.hex
-                      ? 'border-accent bg-accent/15 text-accent shadow-sm'
-                      : 'border-white/5 bg-surface-dark text-text-muted hover:border-white/20'
-                  }`}
-                >
-                  <div className="flex items-center space-x-2">
-                    <span className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ backgroundColor: r.hex }} />
-                    <span>{r.name}</span>
-                  </div>
-                  {customization.rimColor === r.hex && <Check className="w-4 h-4" />}
-                </button>
-              ))}
+            <div>
+              <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2">
+                Wheel Rim Style
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {RIM_STYLES.map((style) => (
+                  <button
+                    key={style.id}
+                    onClick={() => handleUpdate({ rimStyle: style.id })}
+                    className={`py-2 px-3 rounded-xl border text-xs font-medium text-left transition ${
+                      customization.rimStyle === style.id
+                        ? 'border-accent bg-accent/15 text-accent shadow-sm'
+                        : 'border-white/5 bg-surface-dark text-text-muted hover:border-white/20'
+                    }`}
+                  >
+                    {style.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2">
+                Alloy Wheel Finish
+              </label>
+              <div className="space-y-2">
+                {RIM_COLORS.map((r) => (
+                  <button
+                    key={r.hex}
+                    onClick={() => handleUpdate({ rimColor: r.hex })}
+                    className={`w-full py-2.5 px-4 rounded-xl border text-xs font-medium flex items-center justify-between transition ${
+                      customization.rimColor === r.hex
+                        ? 'border-accent bg-accent/15 text-accent shadow-sm'
+                        : 'border-white/5 bg-surface-dark text-text-muted hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <span className="w-3.5 h-3.5 rounded-full border border-white/20" style={{ backgroundColor: r.hex }} />
+                      <span>{r.name}</span>
+                    </div>
+                    {customization.rimColor === r.hex && <Check className="w-4 h-4" />}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         )}
@@ -695,6 +798,28 @@ export default function ThreeGarage({
                 </div>
               </div>
             )}
+
+            <div>
+              <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2">
+                Nitro Exhaust Flame Color
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {PRESET_COLORS.slice(0, 6).map((c) => (
+                  <button
+                    key={`nitro-${c.hex}`}
+                    onClick={() => handleUpdate({ nitroFlameColor: c.hex })}
+                    className={`p-2 rounded-xl border flex items-center space-x-2 transition ${
+                      customization.nitroFlameColor === c.hex
+                        ? 'border-accent ring-2 ring-accent/30 bg-white/5'
+                        : 'border-white/5 bg-surface-dark hover:border-white/20'
+                    }`}
+                  >
+                    <span className="w-3.5 h-3.5 rounded-full" style={{ backgroundColor: c.hex }} />
+                    <span className="text-[11px] font-medium text-text-muted truncate">{c.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
