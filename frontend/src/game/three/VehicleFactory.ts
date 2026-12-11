@@ -38,7 +38,7 @@ type BodyArchitecture =
   | 'prado_suv'
   | 'hummer_ev'
   | 'gt3_coupe'
-  | 'concept_blade'
+  | 'defender_90'
   | 'teardrop_mega'
   | 'twin_haunch';
 
@@ -109,20 +109,21 @@ const VEHICLE_SPECS: Record<string, VehicleStyleSpec> = {
       { x: 0.52, y: 0.24, z: -2.05 },
     ],
   },
-  // 4. Titanium Apex GT: Futuristic Origami Concept Coupe w/ Full-Width Rear Lightbar (Titanium Silver)
+  // 4. Land Rover Defender 90: Pangea Green + White Contrast Roof Expedition 4x4 (Photo Match)
   car_titan_apex: {
-    architecture: 'concept_blade',
-    defaultPaint: '#CBD5E1',
-    defaultFinish: 'metallic',
-    defaultRimStyle: 'standard',
+    architecture: 'defender_90',
+    isSuv: true,
+    defaultPaint: '#6B7765',
+    defaultFinish: 'matte',
+    defaultRimStyle: 'carbon_deep',
     defaultRimColor: '#E2E8F0',
-    defaultSpoiler: 'gt_wing',
-    hubColor: '#475569',
-    caliperColor: '#38BDF8',
+    defaultSpoiler: 'none',
+    hubColor: '#334155',
+    caliperColor: '#475569',
     roofTone: 'body',
     exhaustOffsets: [
-      { x: -0.46, y: 0.25, z: -2.06 },
-      { x: 0.46, y: 0.25, z: -2.06 },
+      { x: -0.52, y: 0.34, z: -1.96 },
+      { x: 0.52, y: 0.34, z: -1.96 },
     ],
   },
   // 5. Aurum Teardrop GT: Scandinavian Bubble-Canopy Megacar w/ Central Oval Exhaust (Champagne Gold)
@@ -263,6 +264,17 @@ export class VehicleFactory {
         headlights,
         taillights,
       );
+    } else if (spec.architecture === 'defender_90') {
+      this.buildDefenderSuvChassis(
+        chassis,
+        mainBodyMat,
+        matteCarbonMat,
+        glossBlackMat,
+        glassMat,
+        interiorSeatMat,
+        headlights,
+        taillights,
+      );
     } else {
       this.buildArchitectureChassis(
         chassis,
@@ -317,6 +329,13 @@ export class VehicleFactory {
           { x: 1.02, y: 0.45, z: 1.36, isFront: true },
           { x: -1.02, y: 0.45, z: -1.30, isFront: false },
           { x: 1.02, y: 0.45, z: -1.30, isFront: false },
+        ]
+      : spec.architecture === 'defender_90'
+      ? [
+          { x: -0.95, y: 0.42, z: 1.18, isFront: true },
+          { x: 0.95, y: 0.42, z: 1.18, isFront: true },
+          { x: -0.95, y: 0.42, z: -1.18, isFront: false },
+          { x: 0.95, y: 0.42, z: -1.18, isFront: false },
         ]
       : spec.isSuv
       ? [
@@ -1078,8 +1097,349 @@ export class VehicleFactory {
     // 3 Red upper rear roof clearance markers
     [-0.20, 0, 0.20].forEach((rx) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.035, 0.05), tailMat);
-      m.position.set(rx, 1.66, -1.98);
+      m.position.set(rx, 1.56, -1.98);
       group.add(m);
+    });
+  }
+
+  private static createDefenderHeadlampTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 192;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#090d12';
+    ctx.fillRect(0, 0, 256, 192);
+
+    // Outer glossy bezel
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 240, 176);
+
+    // Half-circle + split-bar LED Halo DRL
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(132, 96, 56, -0.65 * Math.PI, 0.65 * Math.PI);
+    ctx.stroke();
+
+    // Inner bright projector lens
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.arc(132, 96, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Side daytime bars
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(24, 52, 26, 14);
+    ctx.fillRect(24, 126, 26, 14);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  private static createDefenderHoodGrilleTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.clearRect(0, 0, 512, 128);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 32px "Arial Black", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('D E F E N D E R', 256, 36);
+
+    // Horizontal single crossbar grille + green oval badge
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(36, 72, 440, 38);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(46, 80, 420, 22);
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.ellipse(396, 91, 26, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  /**
+   * Builds a 1:1 3D Land Rover Defender 90 (Short-Wheelbase 2-Door) matching both uploaded photos:
+   * Pangea green body, white contrast roof w/ alpine skylights, floating square C-pillar window plate,
+   * front expedition A-frame bullbar, half-ring projector headlights, side fender gills & exposed rear spare tire.
+   */
+  private static buildDefenderSuvChassis(
+    group: THREE.Group,
+    mainMat: THREE.Material,
+    claddingMat: THREE.Material,
+    glossBlackMat: THREE.Material,
+    glassMat: THREE.Material,
+    interiorSeatMat: THREE.Material,
+    headlights: THREE.Mesh[],
+    taillights: THREE.Mesh[],
+  ) {
+    const defGlassMat = (glassMat as THREE.MeshPhysicalMaterial).clone();
+    defGlassMat.opacity = 0.62;
+
+    const whiteRoofMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#F8FAFC'),
+      roughness: 0.14,
+      metalness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.35,
+    });
+
+    const silverMeshMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.35,
+      metalness: 0.55,
+    });
+
+    // 1. Compact Defender 90 Short-Wheelbase Lower Hull (z = -1.86..+1.90)
+    const lowerShape = new THREE.Shape();
+    lowerShape.moveTo(-1.84, 0.44);
+    lowerShape.lineTo(-1.86, 1.06);
+    lowerShape.lineTo(1.80, 1.02);
+    lowerShape.lineTo(1.90, 0.90);
+    lowerShape.lineTo(1.90, 0.44);
+    lowerShape.lineTo(1.60, 0.36);
+    lowerShape.lineTo(-1.58, 0.36);
+    lowerShape.closePath();
+
+    const bodyWidth = 1.66;
+    const lowerGeom = new THREE.ExtrudeGeometry(lowerShape, {
+      depth: bodyWidth,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.04,
+      bevelSegments: 3,
+    });
+    lowerGeom.translate(0, 0, -bodyWidth / 2);
+    lowerGeom.rotateY(-Math.PI / 2);
+    const lowerBody = new THREE.Mesh(lowerGeom, mainMat);
+    lowerBody.castShadow = true;
+    lowerBody.receiveShadow = true;
+    group.add(lowerBody);
+
+    // 2. Signature Matte-Black Hood Tread Checker Pads + Slight Hood Dome
+    const hoodDome = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.05, 0.96), mainMat);
+    hoodDome.position.set(0, 1.05, 1.32);
+    group.add(hoodDome);
+    [-0.68, 0.68].forEach((hx) => {
+      const checker = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.72), claddingMat);
+      checker.position.set(hx, 1.045, 1.32);
+      group.add(checker);
+    });
+
+    // 3. Contrast White Roof Cap, White Contrast A-Pillars & Rear Alpine Skylight Strips
+    const whiteRoof = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.09, 2.22), whiteRoofMat);
+    whiteRoof.position.set(0, 1.60, -0.74);
+    whiteRoof.castShadow = true;
+    group.add(whiteRoof);
+
+    // Gloss-Black Panoramic Roof Glass + Small Rear Antenna Fin
+    const roofGlass = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.025, 0.88), glossBlackMat);
+    roofGlass.position.set(0, 1.65, -0.22);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.09, 0.18), glossBlackMat);
+    fin.position.set(0, 1.68, -1.52);
+    group.add(roofGlass, fin);
+
+    // White A-Pillars (contrast white down to beltline) + Corner Trim
+    [-0.78, 0.78].forEach((ax) => {
+      const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.68, 0.11), whiteRoofMat);
+      aPillar.position.set(ax, 1.33, 0.56);
+      aPillar.rotation.x = -0.68;
+      // Alpine narrow roof side-edge skylight glass on rear roof corner
+      const alpineLight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.42), glossBlackMat);
+      alpineLight.position.set(ax * 0.92, 1.62, -1.36);
+      group.add(aPillar, alpineLight);
+    });
+
+    // Dark tinted rear corner D-pillar frame
+    [-0.79, 0.79].forEach((dx) => {
+      const dPillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.16), glossBlackMat);
+      dPillar.position.set(dx, 1.32, -1.78);
+      group.add(dPillar);
+    });
+
+    // 4. Windshield, Side Windows + Iconic Floating Square Pangea-Green C-Pillar Signature Plate
+    const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.66, 0.05), defGlassMat);
+    windshield.position.set(0, 1.33, 0.56);
+    windshield.rotation.x = -0.68;
+    group.add(windshield);
+
+    [-0.36, 0.36].forEach((sx) => {
+      const fSeat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.50, 0.32), interiorSeatMat);
+      fSeat.position.set(sx, 0.98, 0.02);
+      group.add(fSeat);
+    });
+
+    [-0.81, 0.81].forEach((xSide) => {
+      // Full upper glass span on side
+      const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 2.02), defGlassMat);
+      sideGlass.position.set(xSide, 1.32, -0.68);
+      // Black B-pillar divider behind 2-door opening
+      const bPillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.50, 0.10), glossBlackMat);
+      bPillar.position.set(xSide, 1.32, -0.34);
+      // Signature Floating Body-Colored Square C-Pillar Plate across rear quarter glass!
+      const sigPlate = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.42, 0.42), mainMat);
+      sigPlate.position.set(xSide + Math.sign(xSide) * 0.01, 1.32, -1.16);
+      // Black fender side vent gill behind front wheel arch
+      const sideVent = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.28, 0.13), glossBlackMat);
+      sideVent.position.set(xSide + Math.sign(xSide) * 0.05, 0.82, 0.72);
+      // Door handle
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.17), mainMat);
+      handle.position.set(xSide + Math.sign(xSide) * 0.07, 0.95, -0.24);
+      group.add(sideGlass, bPillar, sigPlate, sideVent, handle);
+    });
+
+    // Gloss Black Boxy Side Mirrors
+    [-0.99, 0.99].forEach((mx) => {
+      const sign = Math.sign(mx);
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.07), glossBlackMat);
+      stalk.position.set(mx - sign * 0.09, 1.09, 0.50);
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.17, 0.15), glossBlackMat);
+      housing.position.set(mx + sign * 0.02, 1.14, 0.48);
+      group.add(stalk, housing);
+    });
+
+    // 5. Open Suspension Axles, Black Wheel-Arch Flares, Rocker Sill & Silver Side Tube Step
+    const chassisFloor = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.08, 3.60), claddingMat);
+    chassisFloor.position.set(0, 0.42, 0);
+    group.add(chassisFloor);
+
+    const dAxleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.7 });
+    [1.18, -1.18].forEach((zPos) => {
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.76, 12), dAxleMat);
+      axle.rotateZ(Math.PI / 2);
+      axle.position.set(0, 0.42, zPos);
+      group.add(axle);
+    });
+
+    const dArchShape = new THREE.Shape();
+    dArchShape.moveTo(-0.56, 0.36);
+    dArchShape.lineTo(-0.42, 0.90);
+    dArchShape.lineTo(0.42, 0.90);
+    dArchShape.lineTo(0.56, 0.36);
+    dArchShape.lineTo(0.42, 0.36);
+    dArchShape.lineTo(0.32, 0.74);
+    dArchShape.lineTo(-0.32, 0.74);
+    dArchShape.lineTo(-0.42, 0.36);
+    dArchShape.closePath();
+
+    const dArchGeom = new THREE.ExtrudeGeometry(dArchShape, {
+      depth: 0.16,
+      bevelEnabled: true,
+      bevelThickness: 0.03,
+      bevelSize: 0.02,
+      bevelSegments: 2,
+    });
+    dArchGeom.translate(0, 0, -0.08);
+    dArchGeom.rotateY(-Math.PI / 2);
+
+    [1.18, -1.18].forEach((zc) => {
+      [-0.89, 0.89].forEach((xs) => {
+        const flare = new THREE.Mesh(dArchGeom, claddingMat);
+        flare.position.set(xs, 0, zc);
+        group.add(flare);
+      });
+    });
+
+    [-0.88, 0.88].forEach((xSide) => {
+      const lowerClad = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 1.24), claddingMat);
+      lowerClad.position.set(xSide, 0.45, 0);
+      const chromeStep = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.22, 12), silverMeshMat);
+      chromeStep.rotateX(Math.PI / 2);
+      chromeStep.position.set(xSide + Math.sign(xSide) * 0.10, 0.35, 0);
+      group.add(lowerClad, chromeStep);
+    });
+
+    // 6. Signature Front Face: DEFENDER Hood Script, Crossbar Grille, Half-Ring LEDs & Heavy A-Frame Bullbar
+    const hoodGrilleTex = this.createDefenderHoodGrilleTexture();
+    const hoodFrontPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.16, 0.28),
+      new THREE.MeshBasicMaterial({ map: hoodGrilleTex || undefined, transparent: true }),
+    );
+    hoodFrontPanel.position.set(0, 0.90, 1.915);
+    group.add(hoodFrontPanel);
+
+    const hlTex = this.createDefenderHeadlampTexture();
+    [-0.66, 0.66].forEach((hx) => {
+      const hl = new THREE.Mesh(
+        new THREE.BoxGeometry(0.36, 0.22, 0.10),
+        new THREE.MeshBasicMaterial({ map: hlTex || undefined, color: 0xffffff }),
+      );
+      hl.position.set(hx, 0.84, 1.88);
+      group.add(hl);
+      headlights.push(hl);
+    });
+
+    // Lower Front Black Bumper + Twin Silver-Mesh Side Vents
+    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.32, 0.24), claddingMat);
+    frontBumper.position.set(0, 0.54, 1.88);
+    group.add(frontBumper);
+
+    [-0.66, 0.66].forEach((vx) => {
+      const meshVent = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.06), silverMeshMat);
+      meshVent.position.set(vx, 0.58, 1.99);
+      group.add(meshVent);
+    });
+
+    // Signature Protruding Matte-Black Expedition A-Frame Front Bullbar Guard
+    [-0.42, 0.42].forEach((bx) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.50, 0.14), claddingMat);
+      post.position.set(bx, 0.62, 2.02);
+      group.add(post);
+    });
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.10, 0.14), claddingMat);
+    topBar.position.set(0, 0.84, 2.02);
+    const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.09, 0.13), claddingMat);
+    midBar.position.set(0, 0.66, 2.02);
+    const lowBar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.09, 0.13), claddingMat);
+    lowBar.position.set(0, 0.44, 2.01);
+    group.add(topBar, midBar, lowBar);
+
+    // 7. Rear Tailgate, Exposed Full-Size Spare Wheel & Quad Square Defender Tail Lamps
+    const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.44, 0.06), defGlassMat);
+    rearGlass.position.set(0, 1.32, -1.87);
+    const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.26, 0.24), claddingMat);
+    rearBumper.position.set(0, 0.49, -1.86);
+    group.add(rearGlass, rearBumper);
+
+    // Exposed Knobby Full-Size Spare Wheel on Rear Door
+    const spareTireGeom = new THREE.CylinderGeometry(0.41, 0.41, 0.28, 28);
+    spareTireGeom.rotateX(Math.PI / 2);
+    const spareTire = new THREE.Mesh(spareTireGeom, claddingMat);
+    spareTire.position.set(0, 0.98, -1.98);
+    const spareAlloy = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.30, 18), silverMeshMat);
+    spareAlloy.rotateX(Math.PI / 2);
+    spareAlloy.position.set(0, 0.98, -1.98);
+    group.add(spareTire, spareAlloy);
+
+    // Iconic Defender Quad Vertical Stacked Square Red Taillights
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff1e42 });
+    [-0.78, 0.78].forEach((tx) => {
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.46, 0.10), glossBlackMat);
+      bezel.position.set(tx, 0.84, -1.87);
+      group.add(bezel);
+      [0.95, 0.73].forEach((ty) => {
+        const sq = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.12), tailMat);
+        sq.position.set(tx, ty, -1.88);
+        group.add(sq);
+        taillights.push(sq);
+      });
     });
   }
 
@@ -1112,16 +1472,6 @@ export class VehicleFactory {
       bodyShape.bezierCurveTo(1.18, 0.70, 1.70, 0.58, 2.00, 0.36);
       bodyShape.lineTo(1.98, 0.20);
       bodyShape.lineTo(-1.70, 0.18);
-    } else if (arch === 'concept_blade') {
-      // Faceted crisp modern origami concept shoulder
-      bodyShape.moveTo(-2.05, 0.24);
-      bodyShape.lineTo(-2.02, 0.70);
-      bodyShape.lineTo(-0.85, 0.70);
-      bodyShape.lineTo(0.52, 0.65);
-      bodyShape.lineTo(1.68, 0.50);
-      bodyShape.lineTo(2.06, 0.31);
-      bodyShape.lineTo(1.96, 0.18);
-      bodyShape.lineTo(-1.72, 0.17);
     } else if (arch === 'teardrop_mega') {
       // Flowing curved Scandinavian teardrop megacar profile
       bodyShape.moveTo(-2.04, 0.23);
@@ -1146,9 +1496,9 @@ export class VehicleFactory {
     const bodyGeom = new THREE.ExtrudeGeometry(bodyShape, {
       depth: bodyWidth,
       bevelEnabled: true,
-      bevelThickness: arch === 'concept_blade' ? 0.1 : 0.15,
+      bevelThickness: 0.15,
       bevelSize: 0.08,
-      bevelSegments: arch === 'concept_blade' ? 2 : 5,
+      bevelSegments: 5,
       curveSegments: 18,
     });
     bodyGeom.translate(0, 0, -bodyWidth / 2);
@@ -1340,33 +1690,6 @@ export class VehicleFactory {
         group.add(halo);
         taillights.push(halo);
       });
-    } else if (arch === 'concept_blade') {
-      // Origami Concept Silver GT: Twin carbon hood extractors + sculpted side air tunnels + glowing full tail light bar
-      [-0.36, 0.36].forEach((hx) => {
-        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.42), carbonMat);
-        vent.position.set(hx, 0.62, 1.24);
-        vent.rotation.x = 0.14;
-        group.add(vent);
-      });
-      [-0.89, 0.89].forEach((sx) => {
-        const channel = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.72), glossBlackMat);
-        channel.position.set(sx, 0.42, -0.40);
-        group.add(channel);
-      });
-      [-0.64, 0.64].forEach((hx) => {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.055, 0.18), headMat);
-        hl.position.set(hx, 0.44, 1.88);
-        hl.rotation.y = hx < 0 ? 0.2 : -0.2;
-        group.add(hl);
-        headlights.push(hl);
-      });
-      // Continuous recessed dark rear lightbar fascia
-      const fascia = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.16, 0.1), glossBlackMat);
-      fascia.position.set(0, 0.56, -2.02);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.05, 0.11), tailMat);
-      bar.position.set(0, 0.56, -2.03);
-      group.add(fascia, bar);
-      taillights.push(bar);
     } else if (arch === 'teardrop_mega') {
       // Champagne Teardrop Megacar: Roof vent + central wiper + hood venturi + jewel tri-LED tails
       const roofVent = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.5), carbonMat);
