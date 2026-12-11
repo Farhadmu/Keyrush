@@ -3,7 +3,9 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { VehicleFactory } from './VehicleFactory';
-import { TrackFactory, TrackTheme } from './TrackFactory';
+import { TrackFactory, TrackTheme, CameraMode } from './TrackFactory';
+import { TRACK_THEMES, CAMERA_PRESETS } from './TrackCatalog';
+import { ExhaustSmokeSystem, createStudioEnvMap } from './ExhaustSmokeSystem';
 import RacingCanvas, { RacerVisualState } from '../RacingCanvas';
 import {
   Camera,
@@ -28,7 +30,7 @@ export interface ThreeArenaProps {
   raceStarted?: boolean;
   countdown?: number | null;
   trackTheme?: TrackTheme;
-  cameraMode?: 'chase' | 'hood';
+  cameraMode?: CameraMode;
   onFinishCinematic?: () => void;
   showGhost?: boolean;
   ghostProgressPercent?: number;
@@ -54,11 +56,19 @@ export default function ThreeArena({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webGlAvailable, setWebGlAvailable] = useState<boolean>(true);
   const [useFallback2D, setUseFallback2D] = useState<boolean>(false);
-  // Competitive player camera mode: strictly locked to own vehicle (Chase or Hood)
-  const [cameraMode, setCameraMode] = useState<'chase' | 'hood'>(initialCameraMode === 'hood' ? 'hood' : 'chase');
+  // Competitive player camera mode: strictly locked to own vehicle
+  const [cameraMode, setCameraMode] = useState<CameraMode>(initialCameraMode || 'elevated');
   const [selectedTheme, setSelectedTheme] = useState<TrackTheme>(trackTheme);
   const [graphicsQuality, setGraphicsQuality] = useState<GraphicsQuality>('high');
   const [ghostEnabled, setGhostEnabled] = useState<boolean>(initialShowGhost);
+
+  useEffect(() => {
+    setCameraMode(initialCameraMode || 'elevated');
+  }, [initialCameraMode]);
+
+  useEffect(() => {
+    setSelectedTheme(trackTheme);
+  }, [trackTheme]);
 
   // Replay timeline scrubber state
   const [isReplaying, setIsReplaying] = useState(false);
@@ -76,7 +86,7 @@ export default function ThreeArena({
   const countdownRef = useRef<number | null>(countdown);
   countdownRef.current = countdown;
 
-  const cameraModeRef = useRef<'chase' | 'hood'>(cameraMode);
+  const cameraModeRef = useRef<CameraMode>(cameraMode);
   cameraModeRef.current = cameraMode;
 
   const ghostEnabledRef = useRef<boolean>(ghostEnabled);
@@ -94,10 +104,16 @@ export default function ThreeArena({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const trackGroupRef = useRef<THREE.Group | null>(null);
+  const sceneLightsRef = useRef<{
+    ambient: THREE.AmbientLight;
+    sun: THREE.DirectionalLight;
+    hemi: THREE.HemisphereLight;
+  } | null>(null);
   const carMeshesRef = useRef<Map<string, THREE.Group>>(new Map());
   const ghostCarMeshRef = useRef<THREE.Group | null>(null);
   const racerPositionsRef = useRef<Map<string, { currentZ: number; currentX: number }>>(new Map());
   const speedLinesMeshRef = useRef<THREE.LineSegments | null>(null);
+  const smokeSystemRef = useRef<ExhaustSmokeSystem | null>(null);
   const finishedTriggeredRef = useRef<boolean>(false);
 
   // Detect WebGL support
@@ -144,6 +160,20 @@ export default function ThreeArena({
     });
     scene.add(newTrack);
     trackGroupRef.current = newTrack;
+
+    // Apply sky, atmospheric fog, and daylight/sunset/night lighting per theme
+    const settings = TrackFactory.getThemeSceneSettings(theme);
+    scene.background = new THREE.Color(settings.skyHex);
+    scene.fog = new THREE.FogExp2(settings.fogHex, settings.fogDensity);
+    if (sceneLightsRef.current) {
+      sceneLightsRef.current.ambient.color.setHex(settings.ambientHex);
+      sceneLightsRef.current.ambient.intensity = settings.ambientIntensity;
+      sceneLightsRef.current.sun.color.setHex(settings.sunHex);
+      sceneLightsRef.current.sun.intensity = settings.sunIntensity;
+      sceneLightsRef.current.hemi.color.setHex(settings.hemiSkyHex);
+      sceneLightsRef.current.hemi.groundColor.setHex(settings.hemiGroundHex);
+      sceneLightsRef.current.hemi.intensity = settings.hemiIntensity;
+    }
   };
 
   // Rebuild track dynamically when theme, length, or grid size changes
@@ -160,13 +190,14 @@ export default function ThreeArena({
     const width = mountRef.current.clientWidth || 800;
     const height = mountRef.current.clientHeight || 440;
 
+    const initialSettings = TrackFactory.getThemeSceneSettings(selectedTheme);
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#060913');
-    scene.fog = new THREE.FogExp2('#060913', 0.008);
+    scene.background = new THREE.Color(initialSettings.skyHex);
+    scene.fog = new THREE.FogExp2(initialSettings.fogHex, initialSettings.fogDensity);
     sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(54, width / height, 0.1, 600);
-    camera.position.set(0, 3, -8);
+    const camera = new THREE.PerspectiveCamera(56, width / height, 0.1, 650);
+    camera.position.set(0, 6.2, -10.5);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
@@ -176,25 +207,39 @@ export default function ThreeArena({
     renderer.setSize(width, height);
     renderer.setPixelRatio(graphicsQuality === 'high' ? Math.min(window.devicePixelRatio, 2) : 1);
     renderer.shadowMap.enabled = graphicsQuality === 'high';
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
     rendererRef.current = renderer;
+
+    const studioEnv = createStudioEnvMap(renderer);
+    if (studioEnv) {
+      scene.environment = studioEnv;
+    }
 
     mountRef.current.appendChild(renderer.domElement);
 
-    // Studio & Track Lights
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
+    // Dynamic Daylight / Sunset / Studio Track Lighting
+    const ambientLight = new THREE.AmbientLight(initialSettings.ambientHex, initialSettings.ambientIntensity);
     scene.add(ambientLight);
 
-    const sunLight = new THREE.DirectionalLight(0xffffff, 1.6);
-    sunLight.position.set(10, 26, 10);
+    const hemiLight = new THREE.HemisphereLight(
+      initialSettings.hemiSkyHex,
+      initialSettings.hemiGroundHex,
+      initialSettings.hemiIntensity,
+    );
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(initialSettings.sunHex, initialSettings.sunIntensity);
+    sunLight.position.set(16, 36, 18);
     scene.add(sunLight);
 
-    const cyanNeon = new THREE.DirectionalLight(0x06b6d4, 0.9);
-    cyanNeon.position.set(-18, 12, 20);
-    scene.add(cyanNeon);
+    sceneLightsRef.current = { ambient: ambientLight, sun: sunLight, hemi: hemiLight };
 
-    const purpleNeon = new THREE.DirectionalLight(0x8b5cf6, 0.9);
-    purpleNeon.position.set(18, 12, 20);
-    scene.add(purpleNeon);
+    // Pooled Realistic Sports-Car Exhaust Smoke System ("Dhuya")
+    const smokeCapacity = graphicsQuality === 'low' ? 90 : graphicsQuality === 'medium' ? 180 : 300;
+    const smokeSystem = new ExhaustSmokeSystem(smokeCapacity);
+    scene.add(smokeSystem.group);
+    smokeSystemRef.current = smokeSystem;
 
     // Build Scalable Track Mesh (10 cars per row, supports 1 to 100 racers)
     rebuildTrack(selectedTheme, trackLength, racersRef.current.length || 100);
@@ -306,8 +351,18 @@ export default function ThreeArena({
       // Smoothly position and animate all racer vehicle meshes along the 10-per-row grid
       currentRacers.forEach((racer, index) => {
         let carGroup = carMeshesRef.current.get(racer.userId);
+        if (
+          carGroup &&
+          (carGroup.userData?.carId !== racer.carId ||
+            carGroup.userData?._customRef !== racer.customization)
+        ) {
+          scene.remove(carGroup);
+          carGroup = undefined;
+          carMeshesRef.current.delete(racer.userId);
+        }
         if (!carGroup) {
-          carGroup = VehicleFactory.createVehicle(racer.carId);
+          carGroup = VehicleFactory.createVehicle(racer.carId, racer.customization);
+          carGroup.userData._customRef = racer.customization;
           scene.add(carGroup);
           carMeshesRef.current.set(racer.userId, carGroup);
           VehicleFactory.attachPlayerIdentity(
@@ -360,13 +415,31 @@ export default function ThreeArena({
         // Player identity animation: bobbing chevron & pulsing aura
         VehicleFactory.updatePlayerIdentity(carGroup, elapsedTime);
 
-        // Nitro exhaust flare
+        // Nitro exhaust flare & realistic tailpipe exhaust smoke while moving
         VehicleFactory.setVehicleNitro(carGroup, racer.nitroActive, racer.nitroActive ? 1.5 : 0);
+
+        const actualMotionSpeed =
+          Math.abs(distanceDelta) > 0.002
+            ? Math.min(240, (Math.abs(distanceDelta) / Math.max(0.001, delta)) * 6.5)
+            : 0;
+        const effectiveSmokeSpeed = isRacing
+          ? Math.max(racer.speed || 0, actualMotionSpeed)
+          : 0;
+        smokeSystem.emitFromVehicle(
+          racer.userId,
+          carGroup,
+          effectiveSmokeSpeed,
+          !!racer.nitroActive,
+          delta,
+        );
 
         if (racer.userId === targetRacer?.userId) {
           targetPos.set(currentPos.currentX, 0.4, currentPos.currentZ);
         }
       });
+
+      // Advance active sports-car exhaust smoke plumes
+      smokeSystem.update(delta);
 
       // Update Ghost Vehicle (Personal Best Hologram)
       if (ghostEnabledRef.current && scene) {
@@ -435,16 +508,44 @@ export default function ThreeArena({
           camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.08);
           camera.updateProjectionMatrix();
         } else {
-          // 'chase' mode with speed-lag spring and acceleration response
+          // Elevated / Helicopter / Top-Down / Low Chase camera modes
           const numLanes = Math.min(10, Math.max(4, currentRacers.length <= 10 ? currentRacers.length : 10));
           const isWideTrack = numLanes >= 8;
 
-          const baseChaseDist = isWideTrack ? 8.8 : 6.8;
-          const baseChaseHeight = isWideTrack ? 3.6 : 2.65;
-          const chaseDistance = baseChaseDist + speedRatio * 1.8;
-          const chaseHeight = baseChaseHeight + speedRatio * 0.4;
+          let baseChaseDist = isWideTrack ? 8.8 : 6.8;
+          let baseChaseHeight = isWideTrack ? 3.6 : 2.65;
+          let lookAheadZ = 18;
+          let lookAtY = 0.65;
+          let baseFov = isWideTrack ? 62 : 56;
+          let lateralTrackRatio = isWideTrack ? 0.45 : 0.75;
 
-          const idealCamX = isWideTrack ? targetPos.x * 0.45 : targetPos.x * 0.75;
+          if (currentCamMode === 'elevated') {
+            baseChaseDist = isWideTrack ? 11.4 : 9.4;
+            baseChaseHeight = isWideTrack ? 7.0 : 5.8;
+            lookAheadZ = 22;
+            lookAtY = 0.45;
+            baseFov = 60;
+            lateralTrackRatio = 0.45;
+          } else if (currentCamMode === 'helicopter') {
+            baseChaseDist = isWideTrack ? 15.2 : 13.5;
+            baseChaseHeight = isWideTrack ? 14.5 : 12.8;
+            lookAheadZ = 18;
+            lookAtY = 0.2;
+            baseFov = 58;
+            lateralTrackRatio = 0.35;
+          } else if (currentCamMode === 'topdown') {
+            baseChaseDist = 8.5;
+            baseChaseHeight = isWideTrack ? 23.5 : 20.5;
+            lookAheadZ = 11;
+            lookAtY = 0;
+            baseFov = 56;
+            lateralTrackRatio = 0.28;
+          }
+
+          const chaseDistance = baseChaseDist + speedRatio * (currentCamMode === 'topdown' ? 1.0 : 1.8);
+          const chaseHeight = baseChaseHeight + speedRatio * (currentCamMode === 'chase' ? 0.4 : 0.3);
+
+          const idealCamX = targetPos.x * lateralTrackRatio;
           const idealCamY = targetPos.y + chaseHeight;
           const idealCamZ = targetPos.z - chaseDistance;
 
@@ -452,25 +553,24 @@ export default function ThreeArena({
           camera.position.y += (idealCamY - camera.position.y) * 0.12;
           camera.position.z += (idealCamZ - camera.position.z) * 0.16;
 
-          // High-speed & Nitro Camera Vibration/Shake
-          if (speed > 55 || isNitro) {
-            const shakeMag = (isNitro ? 0.055 : 0.016) * Math.min(1.5, speed / 80);
+          // Subtle speed & nitro vibration (lighter when aerial)
+          if ((speed > 55 || isNitro) && currentCamMode !== 'topdown') {
+            const ampScale = currentCamMode === 'helicopter' ? 0.45 : 1.0;
+            const shakeMag = (isNitro ? 0.045 : 0.014) * Math.min(1.5, speed / 80) * ampScale;
             camera.position.x += (Math.random() - 0.5) * shakeMag;
             camera.position.y += (Math.random() - 0.5) * shakeMag;
           }
 
-          const lookTargetX = isWideTrack ? targetPos.x * 0.6 : targetPos.x * 0.85;
-          camera.lookAt(lookTargetX, targetPos.y + 0.65, targetPos.z + 18);
+          const lookTargetX = targetPos.x * (isWideTrack ? 0.5 : 0.72);
+          camera.lookAt(lookTargetX, targetPos.y + lookAtY, targetPos.z + lookAheadZ);
 
-          // Dynamic FOV expansion: 62 at idle up to 74 at high speed, 80 during Nitro!
-          const baseFov = isWideTrack ? 62 : 56;
-          const targetFov = baseFov + Math.min(14, speedRatio * 12) + (isNitro ? 8 : 0);
+          const targetFov = baseFov + Math.min(12, speedRatio * 10) + (isNitro ? 7 : 0);
           camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.08);
           camera.updateProjectionMatrix();
         }
 
         // Keep directional sunlight centered near player car
-        sunLight.position.set(targetPos.x + 10, 26, targetPos.z + 10);
+        sunLight.position.set(targetPos.x + 16, 36, targetPos.z + 18);
       }
 
       renderer.render(scene, camera);
@@ -515,6 +615,13 @@ export default function ThreeArena({
       renderer.dispose();
       carMeshesRef.current.clear();
       racerPositionsRef.current.clear();
+      if (smokeSystemRef.current) {
+        smokeSystemRef.current.dispose();
+        smokeSystemRef.current = null;
+      }
+      if (studioEnv) {
+        studioEnv.dispose();
+      }
       if (speedLinesMeshRef.current) {
         speedLinesMeshRef.current.geometry.dispose();
       }
@@ -527,6 +634,7 @@ export default function ThreeArena({
       finishedTriggeredRef.current = false;
       prevRankRef.current = null;
       setOvertakeNotice(null);
+      smokeSystemRef.current?.clear();
     }
   }, [racers]);
 
@@ -665,28 +773,21 @@ export default function ThreeArena({
             ))}
           </div>
 
-          {/* Player Camera Modes (Chase or Hood) */}
-          <div className="flex items-center p-0.5 rounded-xl bg-surface-dark border border-white/5 text-xs font-medium">
-            <button
-              onClick={() => setCameraMode('chase')}
-              className={`px-2 sm:px-2.5 py-1 rounded-lg transition flex items-center space-x-1 ${
-                cameraMode === 'chase' ? 'bg-primary text-white shadow' : 'text-text-muted hover:text-white'
-              }`}
-              title="Chase Third-Person Camera (Your Car)"
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Chase</span>
-            </button>
-            <button
-              onClick={() => setCameraMode('hood')}
-              className={`px-2 sm:px-2.5 py-1 rounded-lg transition flex items-center space-x-1 ${
-                cameraMode === 'hood' ? 'bg-primary text-white shadow' : 'text-text-muted hover:text-white'
-              }`}
-              title="Hood Cockpit Camera (Your Car)"
-            >
-              <Video className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Hood</span>
-            </button>
+          {/* Player Camera Modes (High Chase, Heli, Top-Down, Low Chase, Hood) */}
+          <div className="flex items-center p-0.5 rounded-xl bg-surface-dark border border-white/5 text-xs font-medium overflow-x-auto max-w-[260px] sm:max-w-none">
+            {CAMERA_PRESETS.map((cam) => (
+              <button
+                key={cam.id}
+                onClick={() => setCameraMode(cam.id)}
+                className={`px-2 sm:px-2.5 py-1 rounded-lg transition whitespace-nowrap flex items-center space-x-1 ${
+                  cameraMode === cam.id ? 'bg-primary text-white shadow' : 'text-text-muted hover:text-white'
+                }`}
+                title={cam.desc}
+              >
+                <Camera className="w-3 h-3 hidden md:inline" />
+                <span>{cam.shortLabel}</span>
+              </button>
+            ))}
           </div>
 
           {/* Ghost Racer Toggle */}
@@ -724,12 +825,11 @@ export default function ThreeArena({
           <select
             value={selectedTheme}
             onChange={(e) => setSelectedTheme(e.target.value as TrackTheme)}
-            className="px-2 py-1 rounded-xl bg-surface-dark border border-white/10 text-xs font-medium text-white focus:outline-none focus:border-accent max-w-[110px] sm:max-w-none"
+            className="px-2 py-1 rounded-xl bg-surface-dark border border-white/10 text-xs font-medium text-white focus:outline-none focus:border-accent max-w-[130px] sm:max-w-none"
           >
-            <option value="neon_city">Neon City</option>
-            <option value="cyber_highway">Cyber Highway</option>
-            <option value="desert_dunes">Desert Dunes</option>
-            <option value="mountain_peak">Mountain Peak</option>
+            {TRACK_THEMES.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
           </select>
 
           {/* 2D Canvas Fallback Toggle */}
