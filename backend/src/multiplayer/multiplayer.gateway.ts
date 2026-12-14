@@ -24,11 +24,12 @@ import { normalizeRole } from '../auth/roles.enum';
         .filter(Boolean);
 
       const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+      const isVercel = /\.vercel\.app$/.test(origin);
       const isNetlify = /\.netlify\.app$/.test(origin);
       const isRender = /\.onrender\.com$/.test(origin);
       const isConfigured = configured.includes('*') || configured.includes(origin);
 
-      if (isLocalhost || isNetlify || isRender || isConfigured || configured.length === 0) {
+      if (isLocalhost || isVercel || isNetlify || isRender || isConfigured || configured.length === 0) {
         return callback(null, true);
       }
       return callback(new Error(`WebSocket CORS origin rejected: ${origin}`), false);

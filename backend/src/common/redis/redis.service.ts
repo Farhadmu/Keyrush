@@ -61,9 +61,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       }
     } else {
       if (isProduction) {
-        throw new Error('Production startup failed: REDIS_URL or REDIS_HOST must be provided in production mode.');
+        this.logger.warn('[Redis] No REDIS_URL/REDIS_HOST provided in production. Operating in single-instance in-memory mode.');
+      } else {
+        this.logger.log('[Redis] No REDIS_URL/REDIS_HOST provided. Operating in high-performance in-memory mode for development.');
       }
-      this.logger.log('[Redis] No REDIS_URL/REDIS_HOST provided. Operating in high-performance in-memory mode for development.');
     }
   }
 

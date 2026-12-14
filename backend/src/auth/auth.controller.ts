@@ -23,23 +23,26 @@ export class AuthController {
 
   private setTokenCookies(res: Response, accessToken: string, refreshToken: string) {
     const isProd = process.env.NODE_ENV === 'production';
+    const sameSite = isProd ? ('none' as const) : ('lax' as const);
     res.cookie('access_token', accessToken, {
       httpOnly: true,
       secure: isProd,
-      sameSite: 'lax',
+      sameSite,
       maxAge: 15 * 60 * 1000,
     });
     res.cookie('refresh_token', refreshToken, {
       httpOnly: true,
       secure: isProd,
-      sameSite: 'lax',
+      sameSite,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
 
   private clearTokenCookies(res: Response) {
-    res.clearCookie('access_token');
-    res.clearCookie('refresh_token');
+    const isProd = process.env.NODE_ENV === 'production';
+    const sameSite = isProd ? ('none' as const) : ('lax' as const);
+    res.clearCookie('access_token', { httpOnly: true, secure: isProd, sameSite });
+    res.clearCookie('refresh_token', { httpOnly: true, secure: isProd, sameSite });
   }
 
   @Post('register')

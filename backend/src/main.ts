@@ -12,6 +12,12 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
 
+  // Trust Render / cloud reverse proxy headers for accurate client IP & rate limiting
+  const httpInstance = app.getHttpAdapter().getInstance();
+  if (typeof httpInstance?.set === 'function') {
+    httpInstance.set('trust proxy', 1);
+  }
+
   app.use(cookieParser());
 
   // Allow /health without api/v1 prefix for cloud load balancers and container monitors
@@ -22,7 +28,7 @@ async function bootstrap() {
   // Global exception filter for unified error response formatting and logging
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  // Configure CORS for production cloud frontend, Netlify, and local development
+  // Configure CORS for production cloud frontend (Vercel, Netlify, Render) and local development
   app.enableCors({
     origin: (origin, callback) => {
       // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
@@ -34,11 +40,12 @@ async function bootstrap() {
         .filter(Boolean);
 
       const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+      const isVercel = /\.vercel\.app$/.test(origin);
       const isNetlify = /\.netlify\.app$/.test(origin);
       const isRender = /\.onrender\.com$/.test(origin);
       const isConfigured = configured.includes('*') || configured.includes(origin);
 
-      if (isLocalhost || isNetlify || isRender || isConfigured || configured.length === 0) {
+      if (isLocalhost || isVercel || isNetlify || isRender || isConfigured || configured.length === 0) {
         return callback(null, true);
       }
 
