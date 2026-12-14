@@ -88,6 +88,17 @@ export class RacingService {
       accentColor: '#ef4444',
       unlockLevel: 1,
     },
+    {
+      id: 'car_bmw_i7',
+      name: 'BMW i7 M70',
+      category: 'Luxury EV Sedan',
+      description: 'Two-tone Liquid Copper & Sapphire Black BMW i7 M70 flagship sedan featuring illuminated dual kidney grilles, split crystal LED headlamps, Hofmeister-kink chrome trim, and multi-spoke alloys.',
+      topSpeedKmh: 392,
+      nitroColor: '#fb923c',
+      primaryColor: '#B96B42',
+      accentColor: '#0f172a',
+      unlockLevel: 1,
+    },
   ];
 
   constructor(

@@ -35,6 +35,7 @@ const CAR_COLORS: Record<string, { body: string; trim: string; neon: string }> =
   car_neon_viper: { body: '#7C3AED', trim: '#C084FC', neon: '#A855F7' },
   car_solaris_drift: { body: '#D97706', trim: '#FBBF24', neon: '#EAB308' },
   car_crimson_fury: { body: '#DC2626', trim: '#F87171', neon: '#EF4444' },
+  car_bmw_i7: { body: '#B96B42', trim: '#0F172A', neon: '#FB923C' },
 };
 
 export default function RacingCanvas({ racers, trackLength = 1000, raceStarted }: RacingCanvasProps) {

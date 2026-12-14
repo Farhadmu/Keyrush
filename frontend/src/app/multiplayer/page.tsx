@@ -43,6 +43,7 @@ const VEHICLE_CLASSES = [
   { id: 'car_titan_apex', name: 'Land Rover Defender' },
   { id: 'car_crimson_fury', name: 'Aurum Teardrop GT' },
   { id: 'car_neon_viper', name: 'Cerulean Apex X' },
+  { id: 'car_bmw_i7', name: 'BMW i7 M70' },
 ];
 
 function MultiplayerContent() {

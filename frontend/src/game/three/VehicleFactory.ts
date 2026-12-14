@@ -40,12 +40,14 @@ type BodyArchitecture =
   | 'gt3_coupe'
   | 'defender_90'
   | 'teardrop_mega'
-  | 'twin_haunch';
+  | 'twin_haunch'
+  | 'bmw_i7';
 
 interface VehicleStyleSpec {
   architecture: BodyArchitecture;
   isSuv?: boolean;
   isHummer?: boolean;
+  isSedan?: boolean;
   defaultPaint: string;
   defaultFinish: VehicleCustomizationConfig['finish'];
   defaultRimStyle: VehicleCustomizationConfig['rimStyle'];
@@ -158,11 +160,28 @@ const VEHICLE_SPECS: Record<string, VehicleStyleSpec> = {
       { x: 0.34, y: 0.34, z: -2.06 },
     ],
   },
+  // 7. BMW i7 M70: Two-Tone Liquid Copper & Sapphire Black Flagship EV Sedan (Photo Match)
+  car_bmw_i7: {
+    architecture: 'bmw_i7',
+    isSedan: true,
+    defaultPaint: '#B96B42',
+    defaultFinish: 'metallic',
+    defaultRimStyle: 'cybermesh',
+    defaultRimColor: '#E2E8F0',
+    defaultSpoiler: 'none',
+    hubColor: '#1E293B',
+    caliperColor: '#2563EB',
+    roofTone: 'matte_black',
+    exhaustOffsets: [
+      { x: -0.56, y: 0.25, z: -2.14 },
+      { x: 0.56, y: 0.25, z: -2.14 },
+    ],
+  },
 };
 
 export class VehicleFactory {
   /**
-   * Builds one of 6 distinct ultra-modern 3D supercar silhouettes with full live customization support.
+   * Builds one of 7 distinct ultra-modern 3D vehicle silhouettes with full live customization support.
    */
   static createVehicle(
     carId: string = 'car_cyber_phantom',
@@ -275,6 +294,17 @@ export class VehicleFactory {
         headlights,
         taillights,
       );
+    } else if (spec.architecture === 'bmw_i7') {
+      this.buildBmwI7Chassis(
+        chassis,
+        mainBodyMat,
+        matteCarbonMat,
+        glossBlackMat,
+        glassMat,
+        interiorSeatMat,
+        headlights,
+        taillights,
+      );
     } else {
       this.buildArchitectureChassis(
         chassis,
@@ -337,6 +367,13 @@ export class VehicleFactory {
           { x: -0.95, y: 0.42, z: -1.18, isFront: false },
           { x: 0.95, y: 0.42, z: -1.18, isFront: false },
         ]
+      : spec.isSedan
+      ? [
+          { x: -0.92, y: 0.36, z: 1.38, isFront: true },
+          { x: 0.92, y: 0.36, z: 1.38, isFront: true },
+          { x: -0.92, y: 0.36, z: -1.36, isFront: false },
+          { x: 0.92, y: 0.36, z: -1.36, isFront: false },
+        ]
       : spec.isSuv
       ? [
           { x: -0.94, y: 0.41, z: 1.32, isFront: true },
@@ -352,8 +389,8 @@ export class VehicleFactory {
         ];
 
     wheelPositions.forEach((pos) => {
-      const tireRadius = spec.isHummer ? 0.45 : spec.isSuv ? 0.41 : pos.isFront ? 0.34 : 0.36;
-      const tireWidth = spec.isHummer ? 0.38 : spec.isSuv ? 0.34 : pos.isFront ? 0.28 : 0.33;
+      const tireRadius = spec.isHummer ? 0.45 : spec.isSuv ? 0.41 : spec.isSedan ? 0.36 : pos.isFront ? 0.34 : 0.36;
+      const tireWidth = spec.isHummer ? 0.38 : spec.isSuv ? 0.34 : spec.isSedan ? 0.28 : pos.isFront ? 0.28 : 0.33;
       const sideSign = pos.x < 0 ? -1 : 1;
 
       const { wheelGroup, rimContainer } = this.buildDetailedWheel(
@@ -1637,6 +1674,457 @@ export class VehicleFactory {
         taillights.push(sq);
       });
     });
+  }
+
+  private static createBmwKidneyGrilleTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#07090d';
+    ctx.fillRect(0, 0, 512, 256);
+
+    const drawKidney = (cx: number) => {
+      const w = 204;
+      const h = 216;
+      const x = cx - w / 2;
+      const y = 20;
+
+      // Deep dark shutter backing
+      ctx.beginPath();
+      ctx.moveTo(x + 28, y);
+      ctx.lineTo(x + w - 28, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + 36);
+      ctx.lineTo(x + w - 8, y + h - 38);
+      ctx.quadraticCurveTo(x + w - 12, y + h, x + w - 42, y + h);
+      ctx.lineTo(x + 42, y + h);
+      ctx.quadraticCurveTo(x + 12, y + h, x + 8, y + h - 38);
+      ctx.lineTo(x, y + 36);
+      ctx.quadraticCurveTo(x, y, x + 28, y);
+      ctx.closePath();
+
+      ctx.fillStyle = '#090d14';
+      ctx.fill();
+
+      // Gloss vertical active slats inside kidney
+      ctx.save();
+      ctx.clip();
+      for (let sx = x + 16; sx < x + w - 10; sx += 20) {
+        const g = ctx.createLinearGradient(sx, y, sx + 8, y);
+        g.addColorStop(0, '#111827');
+        g.addColorStop(0.5, '#475569');
+        g.addColorStop(1, '#090d14');
+        ctx.fillStyle = g;
+        ctx.fillRect(sx, y, 7, h);
+      }
+      // Subtle horizontal inner louver bar
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x, y + h * 0.48, w, 10);
+      ctx.restore();
+
+      // Outer satin chrome bezel + Iconic Glow white contour ring
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    };
+
+    drawKidney(144);
+    drawKidney(368);
+
+    // Driver-right M70 tri-color badge on right kidney
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(394, 86, 56, 22);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(398, 90, 8, 14);
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(407, 90, 8, 14);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(416, 90, 8, 14);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 13px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('M', 428, 97);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  private static createBmwRoundelTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.fillStyle = '#0b0f17';
+    ctx.beginPath();
+    ctx.arc(64, 64, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Inner blue & white quadrants
+    const r = 36;
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(64, 64);
+    ctx.arc(64, 64, r, Math.PI, 1.5 * Math.PI);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(64, 64);
+    ctx.arc(64, 64, r, 1.5 * Math.PI, 2 * Math.PI);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(64, 64);
+    ctx.arc(64, 64, r, 0, 0.5 * Math.PI);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(64, 64);
+    ctx.arc(64, 64, r, 0.5 * Math.PI, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(64, 64, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  private static createBmwPlateTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 68;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 320, 68);
+    // Blue EU D strip
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(4, 4, 34, 60);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('D', 21, 58);
+
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 316, 64);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 32px "Arial Narrow", "Arial Black", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('M GK 8402E', 178, 36);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  /**
+   * Builds a 1:1 3D BMW i7 M70 Two-Tone Flagship Sedan (G70) matching all 3 uploaded photos:
+   * Lower Liquid Copper body, upper Sapphire Black hood/roof/shoulder split, illuminated dual kidney grilles,
+   * split crystal LED DRLs & dark recessed lower projectors, Hofmeister-kink chrome beltline, & M GK 8402E plate.
+   */
+  private static buildBmwI7Chassis(
+    group: THREE.Group,
+    mainMat: THREE.Material,
+    carbonMat: THREE.Material,
+    glossBlackMat: THREE.Material,
+    glassMat: THREE.Material,
+    interiorSeatMat: THREE.Material,
+    headlights: THREE.Mesh[],
+    taillights: THREE.Mesh[],
+  ) {
+    const i7GlassMat = (glassMat as THREE.MeshPhysicalMaterial).clone();
+    i7GlassMat.opacity = 0.54;
+
+    const chromeTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xe2e8f0,
+      roughness: 0.14,
+      metalness: 0.92,
+      envMapIntensity: 1.5,
+    });
+
+    const upperBlackMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#0B0F17'),
+      roughness: 0.08,
+      metalness: 0.32,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.45,
+    });
+
+    // 1. Lower Sculpted Liquid Copper Luxury Sedan Hull (y = 0.22..0.84, z = -2.12..+2.14)
+    const lowerShape = new THREE.Shape();
+    lowerShape.moveTo(-2.08, 0.28);
+    lowerShape.lineTo(-2.12, 0.84);
+    lowerShape.lineTo(2.04, 0.83);
+    lowerShape.lineTo(2.14, 0.72);
+    lowerShape.lineTo(2.14, 0.28);
+    lowerShape.lineTo(1.88, 0.20);
+    lowerShape.lineTo(-1.84, 0.20);
+    lowerShape.closePath();
+
+    const bodyWidth = 1.66;
+    const lowerGeom = new THREE.ExtrudeGeometry(lowerShape, {
+      depth: bodyWidth,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.04,
+      bevelSegments: 3,
+    });
+    lowerGeom.translate(0, 0, -bodyWidth / 2);
+    lowerGeom.rotateY(-Math.PI / 2);
+    const lowerBody = new THREE.Mesh(lowerGeom, mainMat);
+    lowerBody.castShadow = true;
+    lowerBody.receiveShadow = true;
+    group.add(lowerBody);
+
+    // 2. Signature Two-Tone Sapphire Black Upper Hood, Shoulder Deck & Trunk Lid (y = 0.85..0.95)
+    const upperDeckShape = new THREE.Shape();
+    upperDeckShape.moveTo(-2.11, 0.85);
+    upperDeckShape.lineTo(-2.06, 0.95);
+    upperDeckShape.lineTo(-1.35, 0.97);
+    upperDeckShape.lineTo(0.85, 0.96);
+    upperDeckShape.bezierCurveTo(1.48, 0.94, 1.92, 0.89, 2.13, 0.84);
+    upperDeckShape.lineTo(2.05, 0.81);
+    upperDeckShape.lineTo(-2.11, 0.81);
+    upperDeckShape.closePath();
+
+    const upperDeckGeom = new THREE.ExtrudeGeometry(upperDeckShape, {
+      depth: 1.62,
+      bevelEnabled: true,
+      bevelThickness: 0.07,
+      bevelSize: 0.03,
+      bevelSegments: 3,
+      curveSegments: 14,
+    });
+    upperDeckGeom.translate(0, 0, -1.62 / 2);
+    upperDeckGeom.rotateY(-Math.PI / 2);
+    const upperDeck = new THREE.Mesh(upperDeckGeom, upperBlackMat);
+    upperDeck.castShadow = true;
+    group.add(upperDeck);
+
+    // Subtle sculpted twin hood crease ridge
+    const hoodRidge = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.045, 1.24), upperBlackMat);
+    hoodRidge.position.set(0, 0.945, 1.38);
+    hoodRidge.rotation.x = 0.06;
+    group.add(hoodRidge);
+
+    // 3. Executive Greenhouse Cabin, Sapphire Black Roof & Signature Chrome Hofmeister Kink Trim
+    const cabinShape = new THREE.Shape();
+    cabinShape.moveTo(-1.58, 0.92);
+    cabinShape.bezierCurveTo(-1.32, 1.28, -0.82, 1.40, -0.35, 1.41);
+    cabinShape.lineTo(0.18, 1.40);
+    cabinShape.bezierCurveTo(0.55, 1.32, 0.84, 1.06, 0.98, 0.92);
+    cabinShape.closePath();
+
+    const cabinWidth = 1.48;
+    const cabinGeom = new THREE.ExtrudeGeometry(cabinShape, {
+      depth: cabinWidth,
+      bevelEnabled: true,
+      bevelThickness: 0.06,
+      bevelSize: 0.03,
+      bevelSegments: 3,
+      curveSegments: 16,
+    });
+    cabinGeom.translate(0, 0, -cabinWidth / 2);
+    cabinGeom.rotateY(-Math.PI / 2);
+    const cabinGlass = new THREE.Mesh(cabinGeom, i7GlassMat);
+    group.add(cabinGlass);
+
+    // Sleek Gloss Sapphire Black Roof Cap & Shark-Fin Antenna
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.055, 1.18), upperBlackMat);
+    roofCap.position.set(0, 1.415, -0.22);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.075, 0.17), upperBlackMat);
+    fin.position.set(0, 1.47, -0.92);
+    group.add(roofCap, fin);
+
+    // Dark interior seats
+    [-0.35, 0.35].forEach((sx) => {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.44, 0.30), interiorSeatMat);
+      seat.position.set(sx, 0.98, -0.14);
+      group.add(seat);
+    });
+
+    // Side Pillars, Chrome Hofmeister Kink Window Frame, Chrome Rocker Sill & Flush Door Handles
+    [-0.79, 0.79].forEach((sx) => {
+      const sideSign = Math.sign(sx);
+      // Black B-pillar & Rear C-Pillar
+      const bPillar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.44, 0.09), upperBlackMat);
+      bPillar.position.set(sx, 1.17, -0.24);
+      const cPillar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.40, 0.24), upperBlackMat);
+      cPillar.position.set(sx, 1.14, -1.24);
+      cPillar.rotation.x = 0.62;
+
+      // Signature Chrome Window Beltline Strip & Upper Window Arch Trim
+      const chromeBelt = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.032, 2.08), chromeTrimMat);
+      chromeBelt.position.set(sx + sideSign * 0.065, 0.955, -0.24);
+      const chromeTop = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.028, 1.18), chromeTrimMat);
+      chromeTop.position.set(sx + sideSign * 0.015, 1.385, -0.22);
+
+      // Brushed Silver Lower Rocker Sill Trim Blade (photo detail)
+      const rockerChrome = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.055, 1.98), chromeTrimMat);
+      rockerChrome.position.set(sx + sideSign * 0.11, 0.25, 0);
+
+      // Flush dark door handles (front & rear doors)
+      [0.14, -0.62].forEach((hz) => {
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.032, 0.16), upperBlackMat);
+        handle.position.set(sx + sideSign * 0.125, 0.80, hz);
+        group.add(handle);
+      });
+
+      // Front Fender Chrome M-Sport Accent Garnish
+      const fenderBadge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.035, 0.14), chromeTrimMat);
+      fenderBadge.position.set(sx + sideSign * 0.125, 0.78, 0.86);
+
+      group.add(bPillar, cPillar, chromeBelt, chromeTop, rockerChrome, fenderBadge);
+    });
+
+    // Sleek Gloss Sapphire Black Wing Mirrors
+    [-0.96, 0.96].forEach((mx) => {
+      const sign = Math.sign(mx);
+      const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.045, 0.06), upperBlackMat);
+      stalk.position.set(mx - sign * 0.08, 0.94, 0.56);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.11, 0.13), upperBlackMat);
+      cap.position.set(mx + sign * 0.01, 0.97, 0.54);
+      group.add(stalk, cap);
+    });
+
+    // 4. Chassis Undertray, Axles & Wheel-Arch Cutout Flares
+    const floorTray = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.06, 4.18), carbonMat);
+    floorTray.position.set(0, 0.20, 0);
+    group.add(floorTray);
+
+    const axleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.7 });
+    [1.38, -1.36].forEach((zPos) => {
+      const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.76, 10), axleMat);
+      axle.rotateZ(Math.PI / 2);
+      axle.position.set(0, 0.36, zPos);
+      group.add(axle);
+    });
+
+    // Subtle dark wheel-well arch liners
+    [1.38, -1.36].forEach((wz) => {
+      [-0.86, 0.86].forEach((wx) => {
+        const liner = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.18, 18), carbonMat);
+        liner.rotateZ(Math.PI / 2);
+        liner.position.set(wx, 0.36, wz);
+        group.add(liner);
+      });
+    });
+
+    // 5. Iconic BMW i7 Front Face: Hood Roundel, Center Black Mask, Illuminated Dual Kidney Grille,
+    // Split Crystal Upper DRLs + Dark Lower Projectors, Vertical Air Curtains & M GK 8402E Plate
+    const roundelTex = this.createBmwRoundelTexture();
+    const roundelMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(0.052, 20),
+      new THREE.MeshBasicMaterial({ map: roundelTex || undefined, transparent: true }),
+    );
+    roundelMesh.position.set(0, 0.928, 2.138);
+    roundelMesh.rotation.x = -0.82;
+    group.add(roundelMesh);
+
+    // Gloss-Black Center Front Mask spanning Kidney Grilles & Lower Projector Pods
+    const centerMask = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.46, 0.12), upperBlackMat);
+    centerMask.position.set(0, 0.56, 2.135);
+    group.add(centerMask);
+
+    // Tall Upright Illuminated Dual Kidney Grille
+    const kidneyTex = this.createBmwKidneyGrilleTexture();
+    const kidneyFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.80, 0.39),
+      new THREE.MeshBasicMaterial({ map: kidneyTex || undefined }),
+    );
+    kidneyFace.position.set(0, 0.61, 2.198);
+    group.add(kidneyFace);
+
+    // Split Headlights: Upper Crystal White DRLs + Lower Recessed Dark Projectors
+    const drlMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    const lowerPodMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12, metalness: 0.8 });
+    [-0.63, 0.63].forEach((hx) => {
+      // Upper razor-thin crystal LED DRL bar along black/copper seam
+      const upperDrl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.042, 0.08), drlMat);
+      upperDrl.position.set(hx, 0.835, 2.165);
+
+      // Lower dark recessed projector headlight pod inside center black mask
+      const lowerPod = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.10, 0.08), lowerPodMat);
+      lowerPod.position.set(hx, 0.68, 2.165);
+      const podLens = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.02), drlMat);
+      podLens.position.set(hx, 0.68, 2.206);
+
+      group.add(upperDrl, lowerPod, podLens);
+      headlights.push(upperDrl);
+    });
+
+    // Sculpted Liquid Copper Corner Bumper Cheeks & Vertical Black Side Air-Curtain Intakes
+    [-0.76, 0.76].forEach((cx) => {
+      const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.34, 0.24), mainMat);
+      cheek.position.set(cx, 0.44, 2.075);
+      const airCurtain = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.25, 0.08), upperBlackMat);
+      airCurtain.position.set(cx - Math.sign(cx) * 0.04, 0.47, 2.168);
+      group.add(cheek, airCurtain);
+    });
+
+    // Lower Front Splitter Intake & German License Plate ("M GK 8402E")
+    const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.09, 0.16), upperBlackMat);
+    lowerLip.position.set(0, 0.27, 2.12);
+    group.add(lowerLip);
+
+    const bmwPlateTex = this.createBmwPlateTexture();
+    const frontPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.095),
+      new THREE.MeshBasicMaterial({ map: bmwPlateTex || undefined }),
+    );
+    frontPlate.position.set(0, 0.355, 2.202);
+    group.add(frontPlate);
+
+    // 6. Executive Rear Fascia: Slim Smoked L-Blade LED Taillights & Gloss-Black Diffuser
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff1e42 });
+    [-0.64, 0.64].forEach((tx) => {
+      const tailHousing = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.075, 0.08), upperBlackMat);
+      tailHousing.position.set(tx, 0.80, -2.14);
+      const tailLed = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.036, 0.09), tailMat);
+      tailLed.position.set(tx, 0.80, -2.145);
+      group.add(tailHousing, tailLed);
+      taillights.push(tailLed);
+    });
+
+    const rearDiffuser = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.16, 0.14), upperBlackMat);
+    rearDiffuser.position.set(0, 0.29, -2.13);
+    const rearChromeStrip = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.03, 0.06), chromeTrimMat);
+    rearChromeStrip.position.set(0, 0.38, -2.16);
+    group.add(rearDiffuser, rearChromeStrip);
   }
 
   /**

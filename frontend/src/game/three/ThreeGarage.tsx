@@ -28,6 +28,7 @@ interface ThreeGarageProps {
 }
 
 const PRESET_COLORS = [
+  { name: 'Liquid Copper', hex: '#B96B42' },
   { name: 'Moonshot Sage', hex: '#6B786F' },
   { name: 'Pangea Green', hex: '#6B7765' },
   { name: 'Pearl White', hex: '#F3F2EE' },

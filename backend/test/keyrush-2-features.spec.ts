@@ -134,10 +134,10 @@ describe('KEYRUSH 2.0 Feature Verification Suite', () => {
     mockBattlePassStore.clear();
   });
 
-  describe('1. Six Unlocked Supercar Classes & Zero Pay-to-Win Physical Normalization', () => {
-    it('should expose all 6 official unlocked supercar classes in the catalog', () => {
+  describe('1. Seven Unlocked Vehicle Classes & Zero Pay-to-Win Physical Normalization', () => {
+    it('should expose all 7 official unlocked vehicle classes in the catalog', () => {
       const cars = racingService.getCars();
-      expect(cars.length).toBe(6);
+      expect(cars.length).toBe(7);
 
       const expectedIds = [
         'car_cyber_phantom',
@@ -146,6 +146,7 @@ describe('KEYRUSH 2.0 Feature Verification Suite', () => {
         'car_titan_apex',
         'car_crimson_fury',
         'car_neon_viper',
+        'car_bmw_i7',
       ];
 
       expectedIds.forEach((id) => {
