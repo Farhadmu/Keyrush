@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import ThreeArena from '../../game/three/ThreeArena';
-import { TRACK_THEMES, TrackTheme } from '../../game/three/TrackCatalog';
-import { RacerVisualState } from '../../game/RacingCanvas';
+import VehicleEngineViewer from '../../components/VehicleEngineViewer';
+import { TRACK_THEMES } from '../../game/three/TrackCatalog';
+import { VehicleCustomizationConfig } from '../../game/three/VehicleFactory';
 import {
   Terminal,
   Cpu,
@@ -19,91 +19,263 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  Gamepad2,
   Code2,
   Database,
   ShieldCheck,
-  Play,
-  RotateCcw,
-  Trophy,
-  Sparkles,
   Server,
+  Car,
+  Layers,
+  GitBranch,
+  Lock,
+  Radio,
+  Compass,
+  Gauge,
 } from 'lucide-react';
 
 type TerminalTab = 'whoami' | 'stack' | 'architecture';
-type DevGameDifficulty = 'junior' | 'senior' | 'principal';
+type DbCategory = 'ALL' | 'IDENTITY' | 'TYPING' | 'MULTIPLAYER' | 'GARAGE' | 'REDIS';
 
-const DEV_CODE_PROMPTS: string[] = [
-  'const lock = await redis.set(lockKey, userId, "NX", "PX", 3000);',
-  'await this.contestRoomModel.deleteOne({ roomId, creatorUserId });',
-  'socket.emit("race:progress", { roomId, progressPercent, wpm });',
-  'const hash = await argon2.hash(password, { type: argon2.argon2id });',
+interface DbEntityDoc {
+  name: string;
+  category: Exclude<DbCategory, 'ALL'>;
+  kind: 'Strong' | 'Weak' | 'Subclass' | 'Master' | 'Runtime';
+  pk: string;
+  fkOrOwner: string;
+  indexesAndRules: string;
+}
+
+const DB_ENTITIES: DbEntityDoc[] = [
+  {
+    name: 'USERS',
+    category: 'IDENTITY',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'Superclass -> {PLAYER, ADMIN}',
+    indexesAndRules: 'UNIQUE username, email; Argon2id passwordHash; 2FA & lockout counter',
+  },
+  {
+    name: 'PLAYER / ADMIN (Specialisation)',
+    category: 'IDENTITY',
+    kind: 'Subclass',
+    pk: 'user_id -> USERS._id',
+    fkOrOwner: 'Disjoint, Total on USERS.roles',
+    indexesAndRules: 'Strict 2-role RBAC: ADMIN blocked from gameplay endpoints & sockets',
+  },
+  {
+    name: 'PROFILES',
+    category: 'IDENTITY',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'UNIQUE FK userId -> USERS._id',
+    indexesAndRules: 'Level, XP, Rank, ELO rating & tier, selectedCarId, unlockedCars[]',
+  },
+  {
+    name: 'PLAYER_STATS',
+    category: 'IDENTITY',
+    kind: 'Weak',
+    pk: '(userId) inside PROFILES',
+    fkOrOwner: 'Owner: PROFILES',
+    indexesAndRules: 'totalRaces, wins, losses, bestWpm, averageWpm, winRate (derived)',
+  },
+  {
+    name: 'SESSIONS',
+    category: 'IDENTITY',
+    kind: 'Weak',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'FK userId -> USERS._id',
+    indexesAndRules: 'Hashed refresh tokens, device IP/UA, isRevoked, TTL auto-purge expiresAt',
+  },
+  {
+    name: 'AUDIT_LOGS',
+    category: 'IDENTITY',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'FK actorId -> USERS._id',
+    indexesAndRules: 'Immutable trail for auth, role switches, suspensions & moderation actions',
+  },
+  {
+    name: 'TYPING_PASSAGES',
+    category: 'TYPING',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'Independent Catalog',
+    indexesAndRules: 'English & Bangla Unicode/IME passages indexed by language, difficulty, wordCount',
+  },
+  {
+    name: 'TYPING_RESULTS',
+    category: 'TYPING',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'FK userId, passageId',
+    indexesAndRules: 'Stores Net/Raw WPM, accuracy, durationSeconds, unbroken character telemetry',
+  },
+  {
+    name: 'KEY_MISSES',
+    category: 'TYPING',
+    kind: 'Weak',
+    pk: '(resultId, char)',
+    fkOrOwner: 'Owner: TYPING_RESULTS',
+    indexesAndRules: 'Per-character error frequency map powering weakness heatmap diagnostics',
+  },
+  {
+    name: 'AI_ANALYSES',
+    category: 'TYPING',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'FK userId -> USERS._id',
+    indexesAndRules: 'Coaching advice, weak-key breakdown, & deterministic heuristic fallback',
+  },
+  {
+    name: 'CONTEST_ROOMS',
+    category: 'MULTIPLAYER',
+    kind: 'Strong',
+    pk: 'roomId (UNIQUE Room Code)',
+    fkOrOwner: 'FK creatorUserId, hostUserId',
+    indexesAndRules: '3–7 racers cap; hidden from public list; creator-only permanent DB delete',
+  },
+  {
+    name: 'ROOM_CREATION_RECORDS',
+    category: 'MULTIPLAYER',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'FK userId -> USERS._id',
+    indexesAndRules: 'TTL index expireAfterSeconds: 54000 (15h) enforcing max 2 rooms / 15h',
+  },
+  {
+    name: 'RACE_RESULTS',
+    category: 'MULTIPLAYER',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'FK roomId, passageId, winnerUserId',
+    indexesAndRules: 'Official verified multiplayer finish times & podium telemetry',
+  },
+  {
+    name: 'RACE_PARTICIPANTS',
+    category: 'MULTIPLAYER',
+    kind: 'Weak',
+    pk: '(raceId, userId)',
+    fkOrOwner: 'Owner: RACE_RESULTS',
+    indexesAndRules: 'Placement 1–7, server-computed Net WPM, accuracy & anti-cheat anomaly flag',
+  },
+  {
+    name: 'REPLAY_SNAPSHOTS',
+    category: 'MULTIPLAYER',
+    kind: 'Weak',
+    pk: '(raceId, timeMs)',
+    fkOrOwner: 'Owner: RACE_RESULTS',
+    indexesAndRules: 'Timeline positions[{userId, progress, wpm, speed}] for race playback',
+  },
+  {
+    name: 'VEHICLE_CATALOG',
+    category: 'GARAGE',
+    kind: 'Master',
+    pk: 'carId (String)',
+    fkOrOwner: '7 Unlocked Master Vehicles',
+    indexesAndRules: 'Equal competitive physics across all 7 models (zero pay-to-win stats)',
+  },
+  {
+    name: 'VEHICLE_CUSTOMIZATIONS',
+    category: 'GARAGE',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'COMPOUND UNIQUE (userId, carId)',
+    indexesAndRules: 'Stores paintColor, PBR finish, rimStyle, spoiler, underglow & nitro color',
+  },
+  {
+    name: 'BATTLE_PASSES',
+    category: 'GARAGE',
+    kind: 'Strong',
+    pk: '_id (ObjectId)',
+    fkOrOwner: 'UNIQUE FK userId -> USERS._id',
+    indexesAndRules: 'Season 1 (1–50 Tiers), FREE/PRO track & claimedTiers[] idempotency',
+  },
+  {
+    name: 'REDIS_ROOM_LOCK_STORE',
+    category: 'REDIS',
+    kind: 'Runtime',
+    pk: 'keyrush:room:* / keyrush:lock:*',
+    fkOrOwner: 'Ephemeral TTL Keyspace',
+    indexesAndRules: '3s room join mutex, 4h single-room-per-player lock, live socket presence',
+  },
 ];
 
-const DEV_CARS = [
-  { id: 'car_bmw_i7', label: 'BMW i7 M70' },
-  { id: 'car_apex_valkyrie', label: 'GT3 RS' },
-  { id: 'car_cyber_phantom', label: 'Prado J250' },
-  { id: 'car_solaris_drift', label: 'Hummer EV' },
-  { id: 'car_titan_apex', label: 'Defender 90' },
-  { id: 'car_neon_viper', label: 'Apex X' },
+const ENGINE_VEHICLES = [
+  {
+    id: 'car_bmw_i7',
+    name: 'BMW i7 M70',
+    arch: 'bmw_i7 (Flagship Two-Tone EV Sedan)',
+    paint: '#B96B42',
+    exhaust: 'Dual Aero Diffuser (-0.56 / +0.56, Z -2.14)',
+    rims: 'CyberMesh 14-Spoke + Matte Black Roof',
+  },
+  {
+    id: 'car_cyber_phantom',
+    name: 'Land Cruiser Prado J250',
+    arch: 'prado_suv (Rugged 4x4 Expedition)',
+    paint: '#F3F2EE',
+    exhaust: 'Single Heavy Trail (+0.60, Y 0.34, Z -2.06)',
+    rims: 'Matte Flare Arches & Trail Cladding',
+  },
+  {
+    id: 'car_solaris_drift',
+    name: 'GMC Hummer EV SUV',
+    arch: 'hummer_ev (Moonshot Electric Super-Truck)',
+    paint: '#6B786F',
+    exhaust: 'CNC Star-Gear Torque (+0.64, Y 0.38)',
+    rims: 'Illuminated LED Lightbar Grille',
+  },
+  {
+    id: 'car_apex_valkyrie',
+    name: 'Venom Lime GT3 RS',
+    arch: 'gt3_coupe (Front-Mid Track Coupe)',
+    paint: '#A3E635',
+    exhaust: 'Quad Titanium Cluster (±0.36 / ±0.52)',
+    rims: 'Carbon GT Wing & Twin-Spoke Alloy',
+  },
+  {
+    id: 'car_titan_apex',
+    name: 'Land Rover Defender 90',
+    arch: 'defender_90 (Short-Wheelbase 4x4)',
+    paint: '#6B7765',
+    exhaust: 'Twin Overland Pipe (±0.52, Z -1.96)',
+    rims: 'White Contrast Roof & Side Intake Grille',
+  },
+  {
+    id: 'car_crimson_fury',
+    name: 'Aurum Teardrop GT',
+    arch: 'teardrop_mega (Bubble-Canopy Megacar)',
+    paint: '#D4B475',
+    exhaust: 'Center Oval Twin Thruster (±0.09)',
+    rims: 'Carbon Roof Vent & Deep-Dish Alloy',
+  },
+  {
+    id: 'car_neon_viper',
+    name: 'Cerulean Apex X',
+    arch: 'twin_haunch (Louvered Supercar)',
+    paint: '#0EA5E9',
+    exhaust: 'High-Mount Dual Nitro (±0.34, Z -2.06)',
+    rims: 'Crimson Center-Lock Brakes & Cyber Split Wing',
+  },
 ];
 
-const DIFFICULTY_SPEEDS: Record<DevGameDifficulty, { bot1: number; bot2: number; label: string }> = {
-  junior: { bot1: 34, bot2: 26, label: 'Junior (34 WPM Bot)' },
-  senior: { bot1: 58, bot2: 46, label: 'Senior (58 WPM Bot)' },
-  principal: { bot1: 84, bot2: 72, label: 'Principal (84 WPM Bot)' },
-};
+const FINISH_MODES: Array<{ id: VehicleCustomizationConfig['finish']; label: string }> = [
+  { id: 'metallic', label: 'Metallic' },
+  { id: 'gloss', label: 'High Gloss' },
+  { id: 'matte', label: 'Matte' },
+  { id: 'chrome', label: 'Chrome' },
+  { id: 'iridescent', label: 'Iridescent' },
+];
 
 export default function DeveloperPage() {
-  // Dual-photo deck state: starts on 0 (farhad-1.jpg); hovering/moving/dragging reveals 1 (farhad-2.jpg)
   const [manualPhoto, setManualPhoto] = useState<0 | 1 | null>(null);
   const [hoverPeel, setHoverPeel] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const [terminalTab, setTerminalTab] = useState<TerminalTab>('whoami');
+  const [dbCategory, setDbCategory] = useState<DbCategory>('ALL');
+  const [engineCarId, setEngineCarId] = useState<string>('car_bmw_i7');
+  const [engineFinish, setEngineFinish] = useState<VehicleCustomizationConfig['finish']>('metallic');
 
-  // Playable Game Mode state
-  const [gameModeOpen, setGameModeOpen] = useState<boolean>(true);
-  const [selectedCarId, setSelectedCarId] = useState<string>('car_bmw_i7');
-  const [selectedTrack, setSelectedTrack] = useState<TrackTheme>('cyber_highway');
-  const [difficulty, setDifficulty] = useState<DevGameDifficulty>('senior');
-  const [snippetIdx, setSnippetIdx] = useState<number>(0);
-  const [typedCode, setTypedCode] = useState<string>('');
-  const [raceActive, setRaceActive] = useState<boolean>(false);
-  const [raceFinished, setRaceFinished] = useState<boolean>(false);
-  const [startTs, setStartTs] = useState<number | null>(null);
-  const [liveWpm, setLiveWpm] = useState<number>(0);
-  const [accuracy, setAccuracy] = useState<number>(100);
-  const [mistakes, setMistakes] = useState<number>(0);
-  const [bot1Progress, setBot1Progress] = useState<number>(0);
-  const [bot2Progress, setBot2Progress] = useState<number>(0);
-  const [finishPlacement, setFinishPlacement] = useState<number | null>(null);
-
-  const gameSectionRef = useRef<HTMLElement | null>(null);
-  const codeInputRef = useRef<HTMLInputElement | null>(null);
-
-  const activeSnippet = DEV_CODE_PROMPTS[snippetIdx];
-  const playerProgress = useMemo(
-    () => (activeSnippet.length > 0 ? Math.min(100, (typedCode.length / activeSnippet.length) * 100) : 0),
-    [typedCode.length, activeSnippet.length],
-  );
-
-  // Bot movement loop while raceActive && !raceFinished
-  useEffect(() => {
-    if (!raceActive || raceFinished) return;
-    const speeds = DIFFICULTY_SPEEDS[difficulty];
-    const interval = setInterval(() => {
-      // Progress per 100ms proportional to snippet length (~60 chars)
-      const charsPerMin1 = speeds.bot1 * 5;
-      const pctPerTick1 = (charsPerMin1 / 600 / Math.max(activeSnippet.length, 45)) * 100;
-      const charsPerMin2 = speeds.bot2 * 5;
-      const pctPerTick2 = (charsPerMin2 / 600 / Math.max(activeSnippet.length, 45)) * 100;
-
-      setBot1Progress((p) => Math.min(100, p + pctPerTick1));
-      setBot2Progress((p) => Math.min(100, p + pctPerTick2));
-    }, 100);
-    return () => clearInterval(interval);
-  }, [raceActive, raceFinished, difficulty, activeSnippet.length]);
+  const activeShownIndex: 0 | 1 = manualPhoto !== null ? manualPhoto : hoverPeel ? 1 : 0;
 
   const handleCopyEmail = () => {
     navigator.clipboard.writeText('mi0223937@gmail.com');
@@ -111,147 +283,46 @@ export default function DeveloperPage() {
     setTimeout(() => setCopiedEmail(false), 1800);
   };
 
-  const resetDevRace = (nextSnippet = false) => {
-    setTypedCode('');
-    setRaceActive(false);
-    setRaceFinished(false);
-    setStartTs(null);
-    setLiveWpm(0);
-    setAccuracy(100);
-    setMistakes(0);
-    setBot1Progress(0);
-    setBot2Progress(0);
-    setFinishPlacement(null);
-    if (nextSnippet) {
-      setSnippetIdx((i) => (i + 1) % DEV_CODE_PROMPTS.length);
-    }
-    setTimeout(() => codeInputRef.current?.focus(), 40);
-  };
+  const filteredEntities =
+    dbCategory === 'ALL' ? DB_ENTITIES : DB_ENTITIES.filter((e) => e.category === dbCategory);
 
-  const handleCodeType = (val: string) => {
-    if (raceFinished) return;
-    const now = Date.now();
-    if (!raceActive && val.length > 0) {
-      setRaceActive(true);
-      setStartTs(now);
-    }
-
-    if (activeSnippet.startsWith(val)) {
-      setTypedCode(val);
-      const elapsedMin = startTs ? Math.max((now - startTs) / 60000, 0.015) : 0.02;
-      const wpmNow = val.length > 1 ? Math.min(240, Math.round(val.length / 5 / elapsedMin)) : 0;
-      setLiveWpm(wpmNow);
-      const accNow = Math.max(50, Math.round(((val.length) / Math.max(val.length + mistakes, 1)) * 100));
-      setAccuracy(accNow);
-
-      if (val === activeSnippet) {
-        setRaceFinished(true);
-        setRaceActive(false);
-        const botsAhead = (bot1Progress >= 100 ? 1 : 0) + (bot2Progress >= 100 ? 1 : 0);
-        setFinishPlacement(1 + botsAhead);
-      }
-    } else {
-      setMistakes((m) => m + 1);
-      const accNow = Math.max(40, Math.round((typedCode.length / Math.max(typedCode.length + mistakes + 1, 1)) * 100));
-      setAccuracy(accNow);
-    }
-  };
-
-  const gameRacers: RacerVisualState[] = useMemo(() => {
-    const list: RacerVisualState[] = [
-      {
-        userId: 'farhad_dev',
-        username: 'YOU // Architect',
-        carId: selectedCarId,
-        progressPercent: playerProgress,
-        speed: raceActive ? Math.max(55, liveWpm) : 0,
-        nitroActive: liveWpm >= 65 && raceActive,
-        rankPosition: 1,
-        finished: raceFinished,
-        isCurrentPlayer: true,
-      },
-      {
-        userId: 'bot_prod',
-        username: 'Prod_Deploy_Bot',
-        carId: 'car_apex_valkyrie',
-        progressPercent: bot1Progress,
-        speed: raceActive ? DIFFICULTY_SPEEDS[difficulty].bot1 : 0,
-        nitroActive: bot1Progress > 60 && bot1Progress < 95 && raceActive,
-        rankPosition: 2,
-        finished: bot1Progress >= 100,
-      },
-      {
-        userId: 'bot_latency',
-        username: 'Latency_Daemon',
-        carId: 'car_neon_viper',
-        progressPercent: bot2Progress,
-        speed: raceActive ? DIFFICULTY_SPEEDS[difficulty].bot2 : 0,
-        nitroActive: false,
-        rankPosition: 3,
-        finished: bot2Progress >= 100,
-      },
-    ];
-    const sorted = [...list].sort((a, b) => b.progressPercent - a.progressPercent);
-    return list.map((r) => ({
-      ...r,
-      rankPosition: sorted.findIndex((s) => s.userId === r.userId) + 1,
-    }));
-  }, [selectedCarId, playerProgress, raceActive, liveWpm, raceFinished, bot1Progress, bot2Progress, difficulty]);
-
-  // Shows photo 0 first; moving mouse onto deck or dragging/selecting switches cleanly to photo 1
-  const activeShownIndex: 0 | 1 = manualPhoto !== null ? manualPhoto : hoverPeel ? 1 : 0;
+  const activeEngineCar =
+    ENGINE_VEHICLES.find((v) => v.id === engineCarId) || ENGINE_VEHICLES[0];
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
-      {/* ================= TOP MODE SWITCH & BREADCRUMB BAR ================= */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
-        <div className="flex items-center space-x-3 font-mono text-xs">
+    <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-14 overflow-x-hidden">
+      {/* ================= TOP ARCHITECT HEADER BAR ================= */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
           <span className="clip-esports-sm inline-flex items-center space-x-1.5 bg-accent/15 border border-accent/40 px-3 py-1 text-accent font-bold uppercase tracking-wider">
             <Terminal className="h-3.5 w-3.5" />
-            <span>ENG_PROFILE // V1.0</span>
+            <span>SYSTEM ARCHITECT &amp; ENGINEERING DOSSIER</span>
           </span>
           <span className="text-text-muted hidden sm:inline">
-            Full-Stack Software Engineer &amp; System Architect
+            Full-Stack Software Engineer • Distributed Systems • 3D WebGL
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setGameModeOpen(true);
-              gameSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
-              setTimeout(() => codeInputRef.current?.focus(), 450);
-            }}
-            className="clip-esports-sm inline-flex items-center space-x-2 bg-gradient-to-r from-primary to-accent px-4 py-2 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-primary/25 hover:brightness-110 transition-all"
-          >
-            <Gamepad2 className="h-4 w-4" />
-            <span>Launch Dev Game Mode</span>
-          </button>
-          <Link
-            href="/"
-            className="clip-esports-sm border border-white/15 bg-surface px-3.5 py-2 text-xs font-mono font-bold text-text-muted hover:text-text hover:border-accent/40 transition-all"
-          >
-            &larr; Grid Home
-          </Link>
-        </div>
+        <Link
+          href="/"
+          className="clip-esports-sm border border-white/15 bg-surface px-3.5 py-2 text-xs font-mono font-bold text-text-muted hover:text-text hover:border-accent/40 transition-all"
+        >
+          &larr; Back to Home
+        </Link>
       </div>
 
-      {/* ================= HERO: ENGINEER DOSSIER + INTERACTIVE DUAL PHOTO DECK ================= */}
+      {/* ================= 1. PERSONAL IDENTITY + DUAL INTERACTIVE PHOTO DECK ================= */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        {/* Left: Interactive Dual Portrait Card (1st pic shown first, move/hover/slide reveals 2nd pic) */}
+        {/* Left: Dual Interactive Portrait Deck (farhad-1.jpg first, hover/drag/click reveals farhad-2.jpg) */}
         <div className="lg:col-span-5 flex flex-col items-center">
           <div
-            className="relative w-full max-w-[380px] aspect-[4/5] select-none"
+            className="relative w-full max-w-[360px] aspect-[4/5] select-none"
             onMouseEnter={() => setHoverPeel(true)}
-            onMouseLeave={() => {
-              setHoverPeel(false);
-            }}
+            onMouseLeave={() => setHoverPeel(false)}
           >
-            {/* Ambient frame glow */}
             <div className="absolute -inset-1 rounded-3xl bg-gradient-to-br from-primary/30 via-accent/25 to-secondary/30 blur-lg opacity-60 pointer-events-none" />
 
-            {/* Under-layer Photo #2 (Always waiting underneath) */}
+            {/* Under-layer Photo #2 */}
             <motion.div
               onClick={() => setManualPhoto(0)}
               animate={{
@@ -269,18 +340,17 @@ export default function DeveloperPage() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
               <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/75 border border-white/15 text-[10px] font-mono font-bold text-accent">
-                02 // OUTDOOR EDITION
+                02 // FIELD PORTRAIT
               </div>
               <div className="absolute bottom-4 left-4 right-4 text-white">
                 <div className="text-[10px] font-mono text-emerald-400 uppercase tracking-widest">
-                  IDENTITY VERIFIED
+                  FULL-STACK SOFTWARE ENGINEER
                 </div>
                 <div className="font-display text-lg font-black">Md. Farhadul Islam</div>
-                <div className="text-[11px] font-mono text-slate-300">Full-Stack Software Engineer</div>
               </div>
             </motion.div>
 
-            {/* Top-layer Photo #1 (Shown first! Slides away on drag, hover, or toggle to reveal Photo #2) */}
+            {/* Top-layer Photo #1 */}
             <motion.div
               drag="x"
               dragConstraints={{ left: -160, right: 160 }}
@@ -294,7 +364,7 @@ export default function DeveloperPage() {
               animate={
                 activeShownIndex === 0
                   ? { x: 0, y: 0, rotate: 0, opacity: 1, scale: 1 }
-                  : { x: 265, y: -14, rotate: 11, opacity: 0, scale: 0.92 }
+                  : { x: 255, y: -14, rotate: 11, opacity: 0, scale: 0.92 }
               }
               transition={{ type: 'spring', stiffness: 240, damping: 22 }}
               style={{ pointerEvents: activeShownIndex === 0 ? 'auto' : 'none' }}
@@ -306,15 +376,9 @@ export default function DeveloperPage() {
                 className="h-full w-full object-cover object-top"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
-
-              {/* HUD Corner Brackets */}
               <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/75 border border-accent/40 text-[10px] font-mono font-bold text-accent">
                 01 // ARCHITECT DOSSIER
               </div>
-              <div className="absolute top-3 right-3 px-2 py-1 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-mono font-bold text-emerald-300">
-                ENG_01
-              </div>
-
               <div className="absolute bottom-4 left-4 right-4 text-white flex items-end justify-between gap-2">
                 <div>
                   <div className="text-[10px] font-mono text-accent uppercase tracking-widest">
@@ -329,8 +393,7 @@ export default function DeveloperPage() {
             </motion.div>
           </div>
 
-          {/* Explicit Photo Deck Controls (works on desktop & mobile tap) */}
-          <div className="mt-4 flex items-center space-x-3">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => setManualPhoto(0)}
@@ -343,7 +406,7 @@ export default function DeveloperPage() {
               <ChevronLeft className="h-3.5 w-3.5" />
               <span>Photo 01</span>
             </button>
-            <span className="text-[10px] font-mono text-text-dim">Hover, drag, or switch</span>
+            <span className="text-[10px] font-mono text-text-dim">Hover, drag, or tap</span>
             <button
               type="button"
               onClick={() => setManualPhoto(1)}
@@ -359,12 +422,12 @@ export default function DeveloperPage() {
           </div>
         </div>
 
-        {/* Right: Engineering Bio, Verified Direct Links & Live Interactive CLI */}
-        <div className="lg:col-span-7 space-y-6">
+        {/* Right: Engineer Bio, Verified Social Matrix & Interactive System CLI */}
+        <div className="lg:col-span-7 space-y-6 min-w-0">
           <div className="space-y-3">
             <div className="inline-flex items-center space-x-2 text-xs font-mono font-bold text-accent uppercase tracking-widest">
               <Cpu className="h-4 w-4" />
-              <span>SYSTEM ARCHITECT &amp; CREATOR OF KEYRUSH</span>
+              <span>FULL-STACK SOFTWARE ENGINEER &amp; KEYRUSH ARCHITECT</span>
             </div>
 
             <h1 className="font-display text-3xl sm:text-5xl font-black tracking-tight text-text uppercase">
@@ -372,23 +435,19 @@ export default function DeveloperPage() {
             </h1>
 
             <p className="text-sm sm:text-base text-text-muted leading-relaxed">
-              Full-Stack Software Engineer building real-time distributed web applications, low-latency multiplayer engines, interactive Three.js 3D experiences, and secure NestJS + Next.js + MongoDB + Redis architectures.
+              Full-Stack Software Engineer designing end-to-end TypeScript platforms: low-latency Socket.IO multiplayer servers, server-authoritative anti-cheat racing engines, Three.js WebGL showrooms, normalized MongoDB schemas, and distributed Redis lock architectures.
             </p>
           </div>
 
-          {/* Direct Verified Contact & Social Channels */}
+          {/* Verified Contact & Links */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Email Card + Copy Button */}
             <div className="hud-panel rounded-xl p-3.5 flex items-center justify-between gap-2 border border-white/10">
-              <a
-                href="mailto:mi0223937@gmail.com"
-                className="flex items-center space-x-3 min-w-0 group"
-              >
+              <a href="mailto:mi0223937@gmail.com" className="flex items-center space-x-3 min-w-0 group">
                 <div className="w-9 h-9 rounded-lg bg-primary/15 border border-primary/30 text-primary flex items-center justify-center shrink-0">
                   <Mail className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[10px] font-mono text-text-dim uppercase">Direct Email</div>
+                  <div className="text-[10px] font-mono text-text-dim uppercase">Email</div>
                   <div className="text-xs font-mono font-bold text-text group-hover:text-accent truncate">
                     mi0223937@gmail.com
                   </div>
@@ -404,7 +463,6 @@ export default function DeveloperPage() {
               </button>
             </div>
 
-            {/* Portfolio */}
             <a
               href="https://farhadul.vercel.app/"
               target="_blank"
@@ -416,16 +474,15 @@ export default function DeveloperPage() {
                   <Globe className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[10px] font-mono text-text-dim uppercase">Portfolio Website</div>
+                  <div className="text-[10px] font-mono text-text-dim uppercase">Portfolio</div>
                   <div className="text-xs font-mono font-bold text-text group-hover:text-accent truncate">
-                    farhadul.vercel.app
+                    https://farhadul.vercel.app/
                   </div>
                 </div>
               </div>
               <ArrowUpRight className="h-4 w-4 text-text-muted group-hover:text-accent shrink-0" />
             </a>
 
-            {/* GitHub */}
             <a
               href="https://github.com/Farhadmu"
               target="_blank"
@@ -446,9 +503,8 @@ export default function DeveloperPage() {
               <ArrowUpRight className="h-4 w-4 text-text-muted group-hover:text-accent shrink-0" />
             </a>
 
-            {/* LinkedIn */}
             <a
-              href="https://www.linkedin.com/in/farhadmu46/"
+              href="https://www.linkedin.com/in/farhadmu46/?isSelfProfile=true"
               target="_blank"
               rel="noopener noreferrer"
               className="hud-panel rounded-xl p-3.5 flex items-center justify-between gap-2 border border-white/10 hover:border-accent/50 transition-all group"
@@ -467,7 +523,6 @@ export default function DeveloperPage() {
               <ArrowUpRight className="h-4 w-4 text-text-muted group-hover:text-accent shrink-0" />
             </a>
 
-            {/* Facebook */}
             <a
               href="https://www.facebook.com/mdfarhadullislamfahim"
               target="_blank"
@@ -489,7 +544,7 @@ export default function DeveloperPage() {
             </a>
           </div>
 
-          {/* Interactive Engineering Terminal Inspector */}
+          {/* Interactive CLI Dossier */}
           <div className="rounded-2xl overflow-hidden border border-white/15 bg-[#090e1a] text-slate-200 shadow-2xl font-mono">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#0f172a] border-b border-white/10 text-[11px]">
               <div className="flex items-center space-x-2">
@@ -517,7 +572,7 @@ export default function DeveloperPage() {
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 text-xs leading-relaxed min-h-[175px]">
+            <div className="p-4 sm:p-5 text-xs leading-relaxed min-h-[168px]">
               <AnimatePresence mode="wait">
                 {terminalTab === 'whoami' && (
                   <motion.div
@@ -535,10 +590,6 @@ export default function DeveloperPage() {
                     <div>
                       <span className="text-slate-400">role:</span>{' '}
                       <span className="text-emerald-400">&quot;Full-Stack Software Engineer&quot;</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">focus:</span>{' '}
-                      <span>&quot;Real-Time Systems, Multiplayer Architecture, 3D WebGL, Scalable APIs &amp; Security&quot;</span>
                     </div>
                     <div>
                       <span className="text-slate-400">portfolio:</span>{' '}
@@ -563,13 +614,10 @@ export default function DeveloperPage() {
                       <span className="text-sky-300">&quot;frontend&quot;</span>: [&quot;Next.js 15&quot;, &quot;React 19&quot;, &quot;TypeScript&quot;, &quot;Three.js WebGL&quot;, &quot;Tailwind CSS&quot;],
                     </div>
                     <div className="pl-4">
-                      <span className="text-sky-300">&quot;backend&quot;</span>: [&quot;NestJS 10&quot;, &quot;Node.js&quot;, &quot;Socket.IO&quot;, &quot;REST APIs&quot;],
+                      <span className="text-sky-300">&quot;backend&quot;</span>: [&quot;NestJS 10&quot;, &quot;Socket.IO&quot;, &quot;Argon2id&quot;, &quot;JWT Rotation&quot;],
                     </div>
                     <div className="pl-4">
-                      <span className="text-sky-300">&quot;database_cache&quot;</span>: [&quot;MongoDB Atlas&quot;, &quot;Mongoose ODM&quot;, &quot;Redis Distributed Locks &amp; TTL&quot;],
-                    </div>
-                    <div className="pl-4">
-                      <span className="text-sky-300">&quot;security&quot;</span>: [&quot;Argon2id&quot;, &quot;JWT Rotation&quot;, &quot;Two-Role RBAC&quot;, &quot;Anti-Cheat Validation&quot;]
+                      <span className="text-sky-300">&quot;data_layer&quot;</span>: [&quot;MongoDB Atlas 7&quot;, &quot;Mongoose ODM&quot;, &quot;Redis 7 Distributed Locks&quot;]
                     </div>
                     <div>{'}'}</div>
                   </motion.div>
@@ -584,10 +632,9 @@ export default function DeveloperPage() {
                     className="space-y-2"
                   >
                     <div className="text-cyan-400">$ keyrush --system-modules</div>
-                    <div className="text-emerald-400">[OK] Private 3–7 Player Contest Rooms + 2-Room/15h Quota + Single-Room Lock</div>
-                    <div className="text-emerald-400">[OK] 7 Custom Procedural Three.js Vehicles &amp; 6 Dynamic 3D Biomes</div>
-                    <div className="text-emerald-400">[OK] Strict Word-Lock Typing Engine (EN + BN Unicode/IME) &amp; AI Coach</div>
-                    <div className="text-emerald-400">[OK] Immutable Admin Audit Logs, 2FA &amp; Refresh Token Rotation</div>
+                    <div className="text-emerald-400">[OK] Strictly 2 Roles (PLAYER / ADMIN) enforced on REST &amp; WebSocket guards</div>
+                    <div className="text-emerald-400">[OK] Private 3–7P Contests + 2 Rooms/15h TTL Quota + Creator-Only Delete</div>
+                    <div className="text-emerald-400">[OK] Word-Serial Typing Engine (EN &amp; BN Unicode) + 3D Vehicle Physics</div>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -596,244 +643,331 @@ export default function DeveloperPage() {
         </div>
       </section>
 
-      {/* ================= ENGINEERING PILLARS STRIP ================= */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="hud-panel rounded-xl p-5 border border-white/10 space-y-2">
-          <Code2 className="h-5 w-5 text-accent" />
-          <h3 className="font-display text-sm font-bold text-text uppercase">Frontend &amp; 3D WebGL</h3>
-          <p className="text-xs text-text-muted leading-relaxed">
-            Next.js App Router, TypeScript, Framer Motion &amp; custom Three.js vehicle/circuit shaders.
-          </p>
+      {/* ================= 2. FULL SYSTEM ARCHITECTURE ================= */}
+      <section className="space-y-6">
+        <div className="border-b border-white/10 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-accent flex items-center space-x-1.5">
+              <Layers className="h-3.5 w-3.5" />
+              <span>PART 01 // FULL SYSTEM ARCHITECTURE</span>
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-black text-text mt-1 uppercase">
+              End-to-End Platform Engineering
+            </h2>
+          </div>
+          <span className="text-xs font-mono text-text-muted">Vercel Client &harr; Render NestJS &harr; MongoDB + Redis</span>
         </div>
-        <div className="hud-panel rounded-xl p-5 border border-white/10 space-y-2">
-          <Server className="h-5 w-5 text-primary" />
-          <h3 className="font-display text-sm font-bold text-text uppercase">Realtime NestJS Core</h3>
-          <p className="text-xs text-text-muted leading-relaxed">
-            Modular REST services, Socket.IO multiplayer gateways, and server-authoritative scoring loops.
-          </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {/* Layer 1 */}
+          <div className="hud-panel rounded-2xl p-6 border border-primary/30 space-y-4">
+            <div className="flex items-center justify-between">
+              <Code2 className="h-6 w-6 text-primary" />
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-primary/15 text-primary font-bold">
+                PRESENTATION + 3D
+              </span>
+            </div>
+            <h3 className="font-display text-lg font-bold text-text">Next.js 15 &amp; Three.js Client</h3>
+            <ul className="space-y-2 text-xs text-text-muted font-mono">
+              <li>&bull; App Router + Dark/Light Theme Engine</li>
+              <li>&bull; International Word-Locked TypingEngine (EN + BN IME)</li>
+              <li>&bull; ThreeArena (60 FPS, 10-lane auto road widening)</li>
+              <li>&bull; ThreeGarage PBR Showroom + 5 Camera Presets</li>
+            </ul>
+          </div>
+
+          {/* Layer 2 */}
+          <div className="hud-panel rounded-2xl p-6 border border-accent/30 space-y-4">
+            <div className="flex items-center justify-between">
+              <Server className="h-6 w-6 text-accent" />
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-accent/15 text-accent font-bold">
+                CORE + REALTIME
+              </span>
+            </div>
+            <h3 className="font-display text-lg font-bold text-text">NestJS 10 &amp; Socket.IO Gateway</h3>
+            <ul className="space-y-2 text-xs text-text-muted font-mono">
+              <li>&bull; Modular APIs: Auth, Users, Typing, Racing, Multiplayer, AI, Audit</li>
+              <li>&bull; /racing WebSocket namespace with sequence &amp; buffer validation</li>
+              <li>&bull; Server-authoritative WPM, Accuracy &amp; &gt;220 WPM Anti-Cheat</li>
+              <li>&bull; Strict 2-Role Guard (PLAYER vs ADMIN) across REST &amp; WS</li>
+            </ul>
+          </div>
+
+          {/* Layer 3 */}
+          <div className="hud-panel rounded-2xl p-6 border border-emerald-500/30 space-y-4">
+            <div className="flex items-center justify-between">
+              <ShieldCheck className="h-6 w-6 text-emerald-400" />
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-bold">
+                SECURITY + CONCURRENCY
+              </span>
+            </div>
+            <h3 className="font-display text-lg font-bold text-text">Auth, Quota &amp; Lock Guarantees</h3>
+            <ul className="space-y-2 text-xs text-text-muted font-mono">
+              <li>&bull; Argon2id hashing, TOTP 2FA &amp; refresh token rotation</li>
+              <li>&bull; Private rooms hidden unless created or joined via Room Code</li>
+              <li>&bull; Rolling 15h 2-room limit &amp; creator-only DB hard delete</li>
+              <li>&bull; Atomic Redis lock preventing multi-room concurrent joins</li>
+            </ul>
+          </div>
         </div>
-        <div className="hud-panel rounded-xl p-5 border border-white/10 space-y-2">
-          <Database className="h-5 w-5 text-emerald-400" />
-          <h3 className="font-display text-sm font-bold text-text uppercase">MongoDB &amp; Redis Locks</h3>
-          <p className="text-xs text-text-muted leading-relaxed">
-            Normalized Mongoose schemas, 15h TTL quotas, compound indexes &amp; atomic Redis room locks.
-          </p>
-        </div>
-        <div className="hud-panel rounded-xl p-5 border border-white/10 space-y-2">
-          <ShieldCheck className="h-5 w-5 text-secondary" />
-          <h3 className="font-display text-sm font-bold text-text uppercase">AppSec &amp; Integrity</h3>
-          <p className="text-xs text-text-muted leading-relaxed">
-            Argon2id hashing, 2FA, JWT rotation, strict RBAC guards, and anti-cheat velocity checks.
-          </p>
+
+        {/* Request & Realtime Telemetry Flow Strip */}
+        <div className="hud-panel rounded-2xl p-5 border border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-4 font-mono text-xs">
+            <div className="flex items-center space-x-2 text-accent font-bold">
+              <Radio className="h-4 w-4 animate-pulse" />
+              <span>LIVE SYSTEM PIPELINE:</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              {[
+                '1. Keystroke Input',
+                '2. Word Lock Validation',
+                '3. Socket Sequence Check',
+                '4. Redis Atomic Room Lock',
+                '5. Authoritative WPM / Speed',
+                '6. MongoDB Persistent Ledger',
+              ].map((step) => (
+                <span
+                  key={step}
+                  className="px-2.5 py-1 rounded-lg bg-surface-dark border border-white/10 text-text-muted"
+                >
+                  {step}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* ================= PLAYABLE GAME MODE: ENGINEER CODE TURBO ================= */}
-      <section
-        ref={gameSectionRef}
-        className="hud-panel hud-scanlines rounded-2xl border border-accent/35 overflow-hidden shadow-2xl"
-      >
-        {/* Game Mode Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-4 bg-surface-dark/70 border-b border-white/10">
-          <div className="flex items-center space-x-3">
-            <div className="clip-esports-sm w-9 h-9 bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white">
-              <Gamepad2 className="h-5 w-5" />
+      {/* ================= 3. DATABASE DESIGN & SCHEMA ARCHITECTURE ================= */}
+      <section className="space-y-6">
+        <div className="border-b border-white/10 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-400 flex items-center space-x-1.5">
+              <Database className="h-3.5 w-3.5" />
+              <span>PART 02 // DATABASE DESIGN &amp; ER SCHEMA</span>
             </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="font-display text-lg sm:text-xl font-black text-text uppercase tracking-wide">
-                  Game Mode: Dev Code Turbo
-                </h2>
-                <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-mono font-bold">
-                  PLAYABLE
-                </span>
-              </div>
-              <p className="text-[11px] font-mono text-text-muted">
-                Type real TypeScript / Redis / NestJS engineering lines to outrun Farhadul&apos;s AI Deploy Bots
-              </p>
-            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-black text-text mt-1 uppercase">
+              20 Logical Tables, Weak Entities &amp; Redis Stores
+            </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setGameModeOpen((o) => !o)}
-            className="px-3 py-1.5 rounded-lg border border-white/15 bg-surface text-xs font-mono font-bold text-text-muted hover:text-accent transition-colors"
-          >
-            {gameModeOpen ? 'Collapse Arena' : 'Open Game Mode'}
-          </button>
+          <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+            {(
+              [
+                { id: 'ALL', label: 'All (19 Entries / 20 Models)' },
+                { id: 'IDENTITY', label: 'Identity & Auth' },
+                { id: 'TYPING', label: 'Typing & AI' },
+                { id: 'MULTIPLAYER', label: 'Rooms & Races' },
+                { id: 'GARAGE', label: 'Garage & Pass' },
+                { id: 'REDIS', label: 'Redis Locks' },
+              ] as Array<{ id: DbCategory; label: string }>
+            ).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setDbCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-lg border font-bold transition ${
+                  dbCategory === cat.id
+                    ? 'bg-emerald-500 text-black border-emerald-400'
+                    : 'bg-surface border-white/10 text-text-muted hover:text-text'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {gameModeOpen && (
-          <div className="p-4 sm:p-6 space-y-5">
-            {/* Quick Garage & Difficulty Setup Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-text-dim mr-1">CAR:</span>
-                {DEV_CARS.map((c) => (
+        {/* Compact Architectural ER Relationship Highlights */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs">
+          <div className="hud-panel rounded-xl p-4 border border-white/10 space-y-1">
+            <div className="text-accent font-bold flex items-center space-x-1.5">
+              <GitBranch className="h-3.5 w-3.5" />
+              <span>Disjoint Total Specialisation</span>
+            </div>
+            <p className="text-text-muted text-[11px]">
+              USERS &rarr; &#123;PLAYER, ADMIN&#125; strictly isolates competitive gameplay permissions from platform oversight.
+            </p>
+          </div>
+          <div className="hud-panel rounded-xl p-4 border border-white/10 space-y-1">
+            <div className="text-amber-400 font-bold flex items-center space-x-1.5">
+              <Lock className="h-3.5 w-3.5" />
+              <span>15-Hour TTL Quota Persistence</span>
+            </div>
+            <p className="text-text-muted text-[11px]">
+              ROOM_CREATION_RECORDS expire at 54,000s so deleting a room never bypasses the 2-rooms / 15h limit.
+            </p>
+          </div>
+          <div className="hud-panel rounded-xl p-4 border border-white/10 space-y-1">
+            <div className="text-primary font-bold flex items-center space-x-1.5">
+              <Database className="h-3.5 w-3.5" />
+              <span>5 Identifying Weak Entities</span>
+            </div>
+            <p className="text-text-muted text-[11px]">
+              PLAYER_STATS, SESSIONS, KEY_MISSES, RACE_PARTICIPANTS, REPLAY_SNAPSHOTS depend on owner keys.
+            </p>
+          </div>
+        </div>
+
+        {/* Normalized Schema Matrix */}
+        <div className="hud-panel rounded-2xl border border-white/10 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="bg-surface-dark/80 border-b border-white/10 text-[10px] uppercase tracking-wider text-text-dim">
+                <tr>
+                  <th className="px-4 py-3">Entity / Collection</th>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Primary Key</th>
+                  <th className="px-4 py-3">FK / Owner Relation</th>
+                  <th className="px-4 py-3">Constraints, Indexes &amp; Business Rules</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {filteredEntities.map((ent) => (
+                  <tr key={ent.name} className="hover:bg-surface-light/40 transition-colors">
+                    <td className="px-4 py-3 font-bold text-text whitespace-nowrap">{ent.name}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          ent.kind === 'Weak'
+                            ? 'bg-amber-500/15 text-amber-400'
+                            : ent.kind === 'Runtime'
+                            ? 'bg-rose-500/15 text-rose-400'
+                            : ent.kind === 'Subclass'
+                            ? 'bg-secondary/15 text-secondary'
+                            : 'bg-accent/15 text-accent'
+                        }`}
+                      >
+                        {ent.kind}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-accent">{ent.pk}</td>
+                    <td className="px-4 py-3 text-text-muted">{ent.fkOrOwner}</td>
+                    <td className="px-4 py-3 text-text-muted font-sans text-xs">{ent.indexesAndRules}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 4. 3D CAR & RACING ENGINE ================= */}
+      <section className="space-y-6">
+        <div className="border-b border-white/10 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-primary flex items-center space-x-1.5">
+              <Car className="h-3.5 w-3.5" />
+              <span>PART 03 // CUSTOM 3D VEHICLE &amp; RACING ENGINE</span>
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-black text-text mt-1 uppercase">
+              Procedural Three.js Vehicles, Exhaust Physics &amp; Dynamic Roads
+            </h2>
+          </div>
+
+          <Link
+            href="/garage"
+            className="clip-esports-sm inline-flex items-center space-x-1.5 border border-accent/40 bg-accent/10 px-4 py-2 text-xs font-bold text-accent hover:bg-accent hover:text-black transition self-start sm:self-auto"
+          >
+            <span>Open Full Player Garage</span>
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left 7 Cols: Interactive Live 3D Vehicle Turntable Inspector */}
+          <div className="lg:col-span-7 space-y-4">
+            <VehicleEngineViewer carId={engineCarId} finish={engineFinish} />
+
+            {/* Finish Material Selector */}
+            <div className="hud-panel rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
+              <span className="text-text-dim font-bold uppercase">PBR Shader Finish:</span>
+              <div className="flex flex-wrap gap-1.5">
+                {FINISH_MODES.map((m) => (
                   <button
-                    key={c.id}
+                    key={m.id}
                     type="button"
-                    onClick={() => setSelectedCarId(c.id)}
-                    className={`px-2.5 py-1 rounded-md border text-[11px] font-bold transition-all ${
-                      selectedCarId === c.id
+                    onClick={() => setEngineFinish(m.id)}
+                    className={`px-2.5 py-1 rounded-md border text-[11px] font-bold transition ${
+                      engineFinish === m.id
                         ? 'border-accent bg-accent text-black'
                         : 'border-white/10 bg-surface text-text-muted hover:text-text'
                     }`}
                   >
-                    {c.label}
+                    {m.label}
                   </button>
                 ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-text-dim mr-1">BOT LEVEL:</span>
-                {(['junior', 'senior', 'principal'] as DevGameDifficulty[]).map((lvl) => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => {
-                      setDifficulty(lvl);
-                      resetDevRace(false);
-                    }}
-                    className={`px-2.5 py-1 rounded-md border text-[11px] font-bold uppercase transition-all ${
-                      difficulty === lvl
-                        ? 'border-primary bg-primary text-white'
-                        : 'border-white/10 bg-surface text-text-muted hover:text-text'
-                    }`}
-                  >
-                    {lvl}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Live 3D Circuit Viewport */}
-            <div className="relative rounded-xl overflow-hidden border border-white/10 bg-surface-dark">
-              <ThreeArena
-                racers={gameRacers}
-                raceStarted={raceActive || raceFinished}
-                trackTheme={selectedTrack}
-                minimalMode={true}
-              />
-
-              {/* Track Biome Quick Pill */}
-              <div className="absolute bottom-3 left-3 z-20 flex flex-wrap gap-1.5">
-                {TRACK_THEMES.slice(0, 4).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setSelectedTrack(t.id)}
-                    className={`px-2 py-1 rounded text-[10px] font-mono font-bold border backdrop-blur-md transition ${
-                      selectedTrack === t.id
-                        ? 'bg-accent text-black border-accent'
-                        : 'bg-black/65 text-slate-200 border-white/15 hover:border-accent/50'
-                    }`}
-                  >
-                    {t.name.split(' ')[0]}
-                  </button>
-                ))}
-              </div>
-
-              {/* Race Result Overlay Banner inside Game Mode */}
-              {raceFinished && (
-                <div className="absolute inset-0 z-30 bg-black/75 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center space-y-3">
-                  <Trophy className={`h-10 w-10 ${finishPlacement === 1 ? 'text-amber-400' : 'text-accent'}`} />
-                  <div className="font-display text-2xl sm:text-3xl font-black text-white uppercase">
-                    {finishPlacement === 1 ? 'P1 // Production Deployed First!' : `Finished P${finishPlacement}`}
-                  </div>
-                  <div className="flex items-center space-x-4 font-mono text-xs text-slate-200">
-                    <span>
-                      Speed: <strong className="text-accent">{liveWpm} WPM</strong>
-                    </span>
-                    <span>
-                      Accuracy: <strong className="text-emerald-400">{accuracy}%</strong>
-                    </span>
-                    <span>
-                      Errors: <strong className="text-rose-400">{mistakes}</strong>
-                    </span>
-                  </div>
-                  <div className="flex gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => resetDevRace(true)}
-                      className="clip-esports-sm bg-gradient-to-r from-primary to-accent px-5 py-2 text-xs font-black uppercase text-white"
-                    >
-                      Next Code Challenge &rarr;
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resetDevRace(false)}
-                      className="clip-esports-sm border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold uppercase text-white"
-                    >
-                      Retry Line
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Code Typing Telemetry Cockpit */}
-            <div className="rounded-xl bg-[#090e1a] border border-white/10 p-4 space-y-3 font-mono">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <span className="text-cyan-400 font-bold flex items-center space-x-1.5">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span>TYPE ENGINEERING CODE TO RACE ({DIFFICULTY_SPEEDS[difficulty].label})</span>
-                </span>
-                <div className="flex items-center space-x-4 text-slate-300">
-                  <span>
-                    WPM: <strong className="text-cyan-400">{liveWpm}</strong>
-                  </span>
-                  <span>
-                    ACC: <strong className="text-emerald-400">{accuracy}%</strong>
-                  </span>
-                  <span>
-                    PROGRESS: <strong className="text-white">{Math.round(playerProgress)}%</strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => resetDevRace(true)}
-                    className="inline-flex items-center space-x-1 text-slate-400 hover:text-cyan-400"
-                    title="Switch snippet / Reset"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>New Snippet</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Code Highlight Box */}
-              <div
-                onClick={() => codeInputRef.current?.focus()}
-                className="rounded-lg bg-black/50 border border-white/10 px-4 py-3 text-xs sm:text-sm tracking-wide break-all select-none"
-              >
-                <span className="text-emerald-400 font-bold">{typedCode}</span>
-                <span className="typing-caret mx-0.5" />
-                <span className="text-slate-400">{activeSnippet.slice(typedCode.length)}</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  ref={codeInputRef}
-                  type="text"
-                  value={typedCode}
-                  onChange={(e) => handleCodeType(e.target.value)}
-                  disabled={raceFinished}
-                  placeholder="Click here and start typing the code line above to launch your car..."
-                  aria-label="Developer code turbo typing input"
-                  className="flex-1 rounded-lg border border-white/15 bg-slate-900/90 px-3.5 py-2.5 text-xs sm:text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-400"
-                />
-                <button
-                  type="button"
-                  onClick={() => resetDevRace(false)}
-                  className="clip-esports-sm px-4 py-2.5 bg-surface-light border border-white/15 text-xs font-bold text-text hover:border-accent/50 flex items-center space-x-1.5"
-                >
-                  <Play className="h-3.5 w-3.5 text-accent" />
-                  <span>Restart</span>
-                </button>
               </div>
             </div>
           </div>
-        )}
+
+          {/* Right 5 Cols: Vehicle Chassis Selector & Telemetry Specs */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="hud-panel rounded-2xl p-5 border border-white/10 space-y-4">
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="font-bold text-accent uppercase flex items-center space-x-1.5">
+                  <Gauge className="h-4 w-4" />
+                  <span>7 Distinct Vehicle Geometries</span>
+                </span>
+                <span className="text-emerald-400 font-bold">ZERO GLB DEPENDENCY</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                {ENGINE_VEHICLES.map((v) => {
+                  const selected = engineCarId === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => setEngineCarId(v.id)}
+                      className={`p-3 rounded-xl border text-left transition flex items-center justify-between gap-2 ${
+                        selected
+                          ? 'border-accent bg-accent/15 shadow'
+                          : 'border-white/10 bg-surface-dark/60 hover:border-white/25'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-text truncate">{v.name}</div>
+                        <div className="text-[10px] font-mono text-text-muted truncate">{v.arch}</div>
+                      </div>
+                      <span
+                        className="w-4 h-4 rounded-full border border-white/30 shrink-0"
+                        style={{ backgroundColor: v.paint }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl bg-surface-dark/80 border border-white/10 p-3.5 font-mono text-[11px] space-y-1.5">
+                <div>
+                  <span className="text-text-dim">Active Chassis:</span>{' '}
+                  <strong className="text-text">{activeEngineCar.name}</strong>
+                </div>
+                <div>
+                  <span className="text-text-dim">Exhaust System:</span>{' '}
+                  <span className="text-accent">{activeEngineCar.exhaust}</span>
+                </div>
+                <div>
+                  <span className="text-text-dim">Signature Detail:</span>{' '}
+                  <span className="text-text-muted">{activeEngineCar.rims}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Track Engine Specs */}
+            <div className="hud-panel rounded-2xl p-5 border border-white/10 space-y-2.5 text-xs">
+              <div className="flex items-center space-x-2 font-mono font-bold text-primary uppercase">
+                <Compass className="h-4 w-4" />
+                <span>TrackFactory Engine Highlights</span>
+              </div>
+              <p className="text-text-muted leading-relaxed">
+                Road width scales automatically for 2–10 racers, signage billboards stay camera-aligned without mirrored text, wheels rotate proportionally to live WPM speed, and all {TRACK_THEMES.length} 3D track environments share deterministic finish-line geometry.
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );

@@ -95,20 +95,20 @@ export default function BattlePassPage() {
     <div className="min-h-screen bg-background text-text flex flex-col">
       {/* Top Banner Navigation */}
       <div className="border-b border-white/10 bg-surface/60 backdrop-blur-xl sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <Link href="/" className="font-display font-black text-xl tracking-wider text-text flex items-center space-x-2">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[4rem] py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2 sm:space-x-4">
+            <Link href="/" className="font-display font-black text-lg sm:text-xl tracking-wider text-text flex items-center space-x-2">
               <span className="text-primary font-mono">&gt;</span>
               <span>KEYRUSH<span className="text-accent">3.0</span></span>
             </Link>
-            <span className="text-text-dim">/</span>
-            <div className="flex items-center space-x-2 text-sm font-semibold text-text">
+            <span className="text-text-dim hidden sm:inline">/</span>
+            <div className="hidden sm:flex items-center space-x-2 text-sm font-semibold text-text">
               <Sparkles className="w-4 h-4 text-accent" />
               <span>Season 1: Cyber Velocity Pass</span>
             </div>
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-2 sm:space-x-3">
             <Link
               href="/garage"
               className="px-4 py-1.5 rounded-xl bg-surface border border-white/10 text-text text-xs font-bold hover:border-accent transition flex items-center space-x-1.5"
@@ -145,7 +145,7 @@ export default function BattlePassPage() {
               </p>
 
               {/* Player Current Tier Progress */}
-              <div className="pt-2 flex items-center space-x-4">
+              <div className="pt-2 flex flex-wrap items-center gap-3">
                 <div className="flex items-center space-x-2 px-4 py-2 rounded-2xl bg-surface-dark border border-white/10">
                   <span className="text-xs font-mono text-text-muted">Current Level:</span>
                   <span className="text-lg font-mono font-black text-accent">{currentLevel}</span>
@@ -168,7 +168,7 @@ export default function BattlePassPage() {
             </div>
 
             {/* Upgrade CTA / Status Banner */}
-            <div className="rounded-2xl border border-white/10 bg-surface/90 p-6 flex flex-col items-center text-center space-y-4 shadow-xl min-w-[280px]">
+            <div className="rounded-2xl border border-white/10 bg-surface/90 p-6 flex flex-col items-center text-center space-y-4 shadow-xl w-full lg:w-auto lg:min-w-[280px]">
               <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-black font-black shadow-lg shadow-amber-400/20">
                 <Star className="w-7 h-7 fill-current" />
               </div>

@@ -75,10 +75,10 @@ export default function HistoryPage() {
 
         {/* Weakness Summary Bar */}
         {Object.keys(weaknesses).length > 0 && (
-          <div className="glass-panel p-4 rounded-xl border border-white/10 flex items-center justify-between">
-            <div className="flex items-center space-x-3">
+          <div className="glass-panel p-4 rounded-xl border border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className="text-xs font-bold text-text">Top Weakness Keys:</span>
-              <div className="flex items-center space-x-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {Object.entries(weaknesses)
                   .sort((a, b) => b[1] - a[1])
                   .slice(0, 6)

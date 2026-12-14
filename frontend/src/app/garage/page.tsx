@@ -96,21 +96,21 @@ export default function GaragePage() {
     <div className="min-h-screen bg-background text-text flex flex-col">
       {/* Top Banner Navigation */}
       <div className="border-b border-white/10 bg-surface/60 backdrop-blur-xl sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <Link href="/" className="font-display font-black text-xl tracking-wider text-text flex items-center space-x-2">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[4rem] py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center space-x-2 sm:space-x-4">
+            <Link href="/" className="font-display font-black text-lg sm:text-xl tracking-wider text-text flex items-center space-x-2">
               <span className="text-primary font-mono">&gt;</span>
               <span>KEYRUSH<span className="text-accent">3.0</span></span>
             </Link>
-            <span className="text-text-dim">/</span>
-            <div className="flex items-center space-x-2 text-sm font-semibold text-text">
+            <span className="text-text-dim hidden sm:inline">/</span>
+            <div className="hidden sm:flex items-center space-x-2 text-sm font-semibold text-text">
               <Car className="w-4 h-4 text-accent" />
               <span>3D Vehicle Workshop</span>
             </div>
           </div>
 
           {/* User Progression Pills */}
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-2 sm:space-x-3">
             <div className="hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-surface-dark border border-white/5 text-xs">
               <Trophy className="w-3.5 h-3.5 text-warning" />
               <span className="text-text-muted">Rating:</span>

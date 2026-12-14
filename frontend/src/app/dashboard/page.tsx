@@ -92,8 +92,8 @@ export default function DashboardPage() {
                   LVL {profile?.level || 1}
                 </span>
               </div>
-              <div className="space-y-1">
-                <div className="flex items-center space-x-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <h1 className="font-display text-2xl sm:text-3xl font-black text-text">
                     {profile?.displayName || currentUser?.username}
                   </h1>
@@ -108,7 +108,7 @@ export default function DashboardPage() {
                   RACER ID #{currentUser?.id.slice(-6)} • {currentUser?.country || 'BD'} • Active Pilot
                 </p>
                 {/* XP Progress Bar */}
-                <div className="pt-2 w-64 sm:w-80">
+                <div className="pt-2 w-full max-w-[16rem] sm:w-80">
                   <div className="flex justify-between text-[10px] font-mono text-text-muted mb-1">
                     <span>XP Progress</span>
                     <span>{xpInCurrentLevel} / 500 XP</span>

@@ -30,6 +30,11 @@ export interface TypingEngineProps {
     netWpm: number;
     accuracy: number;
     durationSeconds: number;
+    totalErrors?: number;
+    totalInputs?: number;
+    correctChars?: number;
+    maxStreak?: number;
+    keyMissMap?: Record<string, number>;
   }) => void;
 }
 
@@ -55,6 +60,8 @@ export default function TypingEngine({
   const [totalKeyInputs, setTotalKeyInputs] = useState(0);
   const [totalErrors, setTotalErrors] = useState(0);
   const [streak, setStreak] = useState(0);
+  const [maxStreak, setMaxStreak] = useState(0);
+  const keyMissMapRef = useRef<Record<string, number>>({});
   const [startTime, setStartTime] = useState<number | null>(null);
   const [isFinished, setIsFinished] = useState(false);
   const [shake, setShake] = useState(false);
@@ -77,6 +84,8 @@ export default function TypingEngine({
       setTotalKeyInputs(0);
       setTotalErrors(0);
       setStreak(0);
+      setMaxStreak(0);
+      keyMissMapRef.current = {};
       setStartTime(null);
       setIsFinished(false);
       setNetWpm(0);
@@ -140,6 +149,7 @@ export default function TypingEngine({
         const newCompleted = [...completedWords, targetWord];
         const nextIndex = currentWordIndex + 1;
         const newStreak = streak + 1;
+        const updatedMaxStreak = Math.max(maxStreak, newStreak);
 
         setCompletedWords(newCompleted);
         setCurrentWordIndex(nextIndex);
@@ -147,6 +157,7 @@ export default function TypingEngine({
         setHasError(false);
         setFirstErrorIndex(-1);
         setStreak(newStreak);
+        setMaxStreak(updatedMaxStreak);
 
         const unbrokenChars = calculateUnbrokenChars(newCompleted, '', '', false, -1);
         const elapsedMinutes = Math.max((now - effectiveStartTime) / 60000, 0.03);
@@ -168,6 +179,11 @@ export default function TypingEngine({
             netWpm: calcNetWpm,
             accuracy: calcAcc,
             durationSeconds,
+            totalErrors,
+            totalInputs: newTotalInputs,
+            correctChars: unbrokenChars,
+            maxStreak: updatedMaxStreak,
+            keyMissMap: { ...keyMissMapRef.current },
           });
         }
 
@@ -248,6 +264,8 @@ export default function TypingEngine({
       setTimeout(() => setShake(false), 300);
       setTotalErrors((prev) => prev + 1);
       setStreak(0);
+      const expectedChar = targetWord[errIdx] || '␣';
+      keyMissMapRef.current[expectedChar] = (keyMissMapRef.current[expectedChar] || 0) + 1;
     }
 
     setHasError(errFound);
@@ -270,11 +288,17 @@ export default function TypingEngine({
       setRawWpm(calcRawWpm);
       setAccuracy(calcAcc);
 
+      const finalStreak = Math.max(maxStreak, streak + 1);
       onComplete?.({
         rawWpm: calcRawWpm,
         netWpm: calcNetWpm,
         accuracy: calcAcc,
         durationSeconds,
+        totalErrors,
+        totalInputs: newTotalInputs,
+        correctChars: unbrokenChars,
+        maxStreak: finalStreak,
+        keyMissMap: { ...keyMissMapRef.current },
       });
 
       onProgress?.({
@@ -325,7 +349,7 @@ export default function TypingEngine({
   return (
     <div
       onClick={() => inputRef.current?.focus()}
-      className={`relative flex flex-col space-y-4 rounded-2xl border bg-surface/90 p-5 sm:p-6 shadow-2xl backdrop-blur-xl transition-all ${
+      className={`relative flex flex-col space-y-3 sm:space-y-4 rounded-2xl border bg-surface/90 p-3.5 sm:p-6 shadow-2xl backdrop-blur-xl transition-all ${
         hasError ? 'border-danger/60 ring-2 ring-danger/20' : 'border-white/10 hover:border-white/20'
       }`}
     >
@@ -359,7 +383,7 @@ export default function TypingEngine({
       )}
 
       {/* 2. Full Passage Display with Real-Time Word Highlighting & Error Tracking */}
-      <div className="min-h-[140px] max-h-[220px] overflow-y-auto rounded-xl bg-surface-dark/95 p-4 sm:p-5 font-mono text-base sm:text-lg leading-relaxed select-none border border-white/5">
+      <div className="min-h-[115px] sm:min-h-[140px] max-h-[210px] overflow-y-auto rounded-xl bg-surface-dark/95 p-3.5 sm:p-5 font-mono text-sm sm:text-base md:text-lg leading-relaxed select-none border border-white/5">
         <div className="flex flex-wrap gap-x-2 gap-y-1.5 items-center">
           {words.map((word, wIdx) => {
             if (wIdx < currentWordIndex) {

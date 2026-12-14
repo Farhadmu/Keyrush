@@ -34,6 +34,8 @@ import {
   Trash2,
   Clock,
   Shield,
+  Trophy,
+  Flag,
 } from 'lucide-react';
 
 const VEHICLE_CLASSES = [
@@ -66,6 +68,8 @@ function MultiplayerContent() {
   const [isReady, setIsReady] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [raceStarted, setRaceStarted] = useState(false);
+  const [myFinishedSummary, setMyFinishedSummary] = useState<any | null>(null);
+  const [liveFinishers, setLiveFinishers] = useState<any[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
@@ -247,6 +251,8 @@ function MultiplayerContent() {
       syncLobbyFields(data, user);
       setCountdown(null);
       setRaceStarted(false);
+      setMyFinishedSummary(null);
+      setLiveFinishers([]);
       setPhase('LOBBY');
       setErrorMsg(null);
       socket.emit('players:search', { query: '', roomId: data.roomId });
@@ -330,6 +336,8 @@ function MultiplayerContent() {
       seqRef.current = 1;
       setCountdown(null);
       setRaceStarted(true);
+      setMyFinishedSummary(null);
+      setLiveFinishers([]);
       setPhase('ARENA');
       setRacers((prev) =>
         prev.map((r) => ({ ...r, progressPercent: 0, speed: 0, finished: false })),
@@ -352,14 +360,23 @@ function MultiplayerContent() {
       );
     });
 
-    // As soon as the current player crosses the finish line, redirect immediately to separate Result Page!
+    // Stay on finish line screen as long as desired; show View Full Match Result CTA instead of auto-redirecting
     socket.on('race:playerFinished', (data: any) => {
-      const meId = currentUserRef.current?.id;
-      if (data.userId === meId) {
-        if (typeof window !== 'undefined') {
-          sessionStorage.setItem(`keyrush_finish_${data.roomId}`, JSON.stringify(data));
+      if (typeof window !== 'undefined' && data.roomId) {
+        if (Array.isArray(data.standings)) {
+          setLiveFinishers(data.standings.filter((s: any) => s.finished));
         }
-        router.push(`/multiplayer/result?roomId=${encodeURIComponent(data.roomId)}`);
+        const meId = currentUserRef.current?.id;
+        if (data.userId === meId) {
+          sessionStorage.setItem(`keyrush_finish_${data.roomId}`, JSON.stringify(data));
+          setMyFinishedSummary(data);
+        }
+      }
+    });
+
+    socket.on('race:ended', (data: any) => {
+      if (Array.isArray(data?.podium)) {
+        setLiveFinishers(data.podium);
       }
     });
 
@@ -367,6 +384,8 @@ function MultiplayerContent() {
       syncLobbyFields(data, user);
       setRaceStarted(false);
       setCountdown(null);
+      setMyFinishedSummary(null);
+      setLiveFinishers([]);
       setIsReady(false);
       setPhase('LOBBY');
       setStatusNotice('Exited race back to your Room Lobby.');
@@ -377,6 +396,8 @@ function MultiplayerContent() {
       syncLobbyFields(data, user);
       setRaceStarted(false);
       setCountdown(null);
+      setMyFinishedSummary(null);
+      setLiveFinishers([]);
       setPhase('LOBBY');
     });
 
@@ -734,6 +755,66 @@ function MultiplayerContent() {
               minimalMode={true}
               onProgress={handleTypingProgress}
             />
+          )}
+
+          {/* Finish Line Hold Dock: Wait on track as long as desired & click View Match Result when ready */}
+          {myFinishedSummary && (
+            <div className="hud-panel rounded-2xl border border-accent/50 bg-surface/95 p-4 sm:p-5 shadow-2xl space-y-3">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center space-x-2 text-xs font-mono font-bold text-emerald-400 uppercase">
+                    <Flag className="h-4 w-4" />
+                    <span>
+                      Finish Line Crossed &bull; Rank #{myFinishedSummary.rankPosition || 1}
+                    </span>
+                  </div>
+                  <div className="font-display text-lg sm:text-xl font-black text-text">
+                    {myFinishedSummary.netWpm ?? 0} WPM &bull; {myFinishedSummary.accuracy ?? 100}% Accuracy
+                  </div>
+                  <p className="text-[11px] font-mono text-text-muted">
+                    Watch remaining racers cross the finish line above, or open your full contest scorecard.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      router.push(`/multiplayer/result?roomId=${encodeURIComponent(activeRoom.roomId)}`)
+                    }
+                    className="clip-esports bg-gradient-to-r from-primary to-accent px-6 py-3 text-xs sm:text-sm font-black uppercase tracking-wider text-white shadow-lg shadow-primary/30 hover:brightness-110 transition-all flex items-center space-x-2"
+                  >
+                    <Trophy className="h-4 w-4" />
+                    <span>View Full Result</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExitToRoom}
+                    className="clip-esports border border-white/15 bg-surface-light px-4 py-3 text-xs font-bold uppercase text-text hover:border-accent/50 transition"
+                  >
+                    Back to Room
+                  </button>
+                </div>
+              </div>
+
+              {liveFinishers.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10 text-[11px] font-mono">
+                  <span className="text-text-dim font-bold uppercase">Live Finishers:</span>
+                  {liveFinishers.map((f: any, idx: number) => (
+                    <span
+                      key={f.userId || idx}
+                      className={`px-2.5 py-1 rounded-lg border ${
+                        f.userId === currentUser.id
+                          ? 'bg-accent/20 border-accent text-accent font-bold'
+                          : 'bg-surface-dark border-white/10 text-text-muted'
+                      }`}
+                    >
+                      #{f.rankPosition || idx + 1} {f.username} ({f.netWpm ?? 0} WPM)
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>

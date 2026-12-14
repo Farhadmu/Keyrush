@@ -49,7 +49,7 @@ export default function LeaderboardPage() {
         </div>
 
         {/* Category Toggles */}
-        <div className="flex rounded-xl border border-white/10 bg-surface p-1 text-xs font-semibold space-x-1">
+        <div className="flex flex-wrap rounded-xl border border-white/10 bg-surface p-1 text-xs font-semibold gap-1 self-start sm:self-auto">
           <button
             onClick={() => setCategory('RANKED')}
             className={`rounded-lg px-4 py-1.5 transition-all ${

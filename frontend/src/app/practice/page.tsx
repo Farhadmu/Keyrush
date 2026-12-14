@@ -93,15 +93,15 @@ function generateBotRoster(
       const botName = `${BOT_NAME_PREFIXES[pIndex]}${BOT_NAME_SUFFIXES[sIndex]} #${slot} [AI]`;
       const carId = VEHICLE_CLASSES[botIdx % VEHICLE_CLASSES.length].id;
 
-      // Difficulty-calibrated AI speed bands
-      let minWpm = 45;
-      let spanWpm = 22;
+      // Difficulty-calibrated AI speed bands (applied uniformly across every bot car on grid)
+      let minWpm = 48;
+      let spanWpm = 20;
       if (diff === 'EASY') {
-        minWpm = 22;
-        spanWpm = 16; // 22-38 WPM: beginner friendly
+        minWpm = 18;
+        spanWpm = 14; // 18-32 WPM: relaxed beginner pace
       } else if (diff === 'ADVANCED' || diff === 'HARD') {
-        minWpm = 74;
-        spanWpm = 32; // 74-106 WPM: competitive pro challenge
+        minWpm = 88;
+        spanWpm = 44; // 88-132 WPM: rapid esports pro pace
       }
 
       const tierRatio = (safeCount - ((botIdx - 1) % safeCount)) / safeCount;
@@ -165,6 +165,7 @@ export default function PracticePage() {
 
   const [raceStarted, setRaceStarted] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [playerFinishedInArena, setPlayerFinishedInArena] = useState(false);
   const [results, setResults] = useState<any | null>(null);
   const [isLoadingPassage, setIsLoadingPassage] = useState(false);
 
@@ -331,6 +332,7 @@ export default function PracticePage() {
     }
     setRaceStarted(false);
     setCountdown(null);
+    setPlayerFinishedInArena(false);
     setResults(null);
     setFinishers([]);
     finishersRef.current = [];
@@ -342,6 +344,7 @@ export default function PracticePage() {
   const startRaceCountdown = () => {
     if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
     setRaceStarted(false);
+    setPlayerFinishedInArena(false);
     setResults(null);
     setFinishers([]);
     finishersRef.current = [];
@@ -382,16 +385,25 @@ export default function PracticePage() {
         const updated = prev.map((r) => {
           if (r.isCurrentPlayer || r.finished) return r;
 
-          const jitter = (Math.random() - 0.5) * 0.2;
-          const currentWpm = Math.max(25, r.targetWpm * (1 + jitter));
+          const activeDiff = (difficulty || 'MEDIUM').toUpperCase();
+          const jitterScale = activeDiff === 'EASY' ? 0.12 : activeDiff === 'ADVANCED' || activeDiff === 'HARD' ? 0.24 : 0.18;
+          const jitter = (Math.random() - 0.5) * jitterScale;
+          const minFloor = activeDiff === 'EASY' ? 14 : activeDiff === 'ADVANCED' || activeDiff === 'HARD' ? 78 : 38;
+          const currentWpm = Math.max(minFloor, r.targetWpm * (1 + jitter));
           const charsPerSec = (currentWpm * 5) / 60;
           const charsThisTick = charsPerSec * intervalSec;
           const advancePercent = (charsThisTick / passageLength) * 100;
 
           const newProgress = Math.min(100, r.progressPercent + advancePercent);
           const finished = newProgress >= 100;
-          const nitroActive = newProgress > 35 && newProgress < 65 && r.targetWpm >= 75;
-          const speed = finished ? 0 : Math.round(20 + currentWpm * 2.6 * (nitroActive ? 1.25 : 1.0));
+          const nitroActive =
+            !finished &&
+            (activeDiff === 'ADVANCED' || activeDiff === 'HARD'
+              ? newProgress > 22 && newProgress < 88
+              : activeDiff === 'MEDIUM'
+              ? newProgress > 42 && newProgress < 68 && r.targetWpm >= 58
+              : false);
+          const speed = finished ? 0 : Math.round(18 + currentWpm * 2.6 * (nitroActive ? 1.25 : 1.0));
 
           if (finished && !r.finished) {
             const timeSec = Number(((Date.now() - raceStartTimestampRef.current) / 1000).toFixed(1));
@@ -430,7 +442,7 @@ export default function PracticePage() {
     }, intervalMs);
 
     return () => clearInterval(botInterval);
-  }, [raceStarted, phase, passage.content.length]);
+  }, [raceStarted, phase, passage.content.length, difficulty]);
 
   const handleTypingProgress = (data: any) => {
     lastKeystrokeTimeRef.current = Date.now();
@@ -504,7 +516,7 @@ export default function PracticePage() {
     return () => clearInterval(idleTimer);
   }, [raceStarted, phase]);
 
-  // Player finishes -> move directly to dedicated Result screen
+  // Player crosses finish line -> stay on finish line screen until player clicks "View Full Result"
   const handleTypingComplete = (finalMetrics: any) => {
     const timeSec = finalMetrics.durationSeconds || Number(((Date.now() - raceStartTimestampRef.current) / 1000).toFixed(1));
     if (!finishersRef.current.some((f) => f.isCurrentPlayer)) {
@@ -527,11 +539,13 @@ export default function PracticePage() {
 
     setResults({
       ...finalMetrics,
+      durationSeconds: timeSec,
       rank: playerRank,
       totalRacers: racers.length,
       won: playerRank === 1,
+      difficultyUsed: difficulty,
     });
-    setPhase('RESULT');
+    setPlayerFinishedInArena(true);
 
     if (getCurrentUser()) {
       api
@@ -591,7 +605,7 @@ export default function PracticePage() {
             minimalMode={true}
           />
 
-          {/* 2. Typing Board & What Player Types ONLY */}
+          {/* 2. Typing Board & What Player Types ONLY (or Finish Line Wait Bar once completed) */}
           <TypingEngine
             passage={passage}
             raceStarted={raceStarted}
@@ -599,68 +613,231 @@ export default function PracticePage() {
             onProgress={handleTypingProgress}
             onComplete={handleTypingComplete}
           />
+
+          {/* Finish Line Dock: Stay at finish line as long as desired & inspect live arrivals before viewing result */}
+          {playerFinishedInArena && results && (
+            <div className="hud-panel rounded-2xl border border-accent/50 bg-surface/95 p-4 sm:p-5 shadow-2xl space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center space-x-2 text-xs font-mono font-bold text-emerald-400 uppercase">
+                    <Flag className="h-4 w-4" />
+                    <span>Finish Line Crossed &bull; Rank #{results.rank} of {results.totalRacers}</span>
+                  </div>
+                  <div className="font-display text-lg sm:text-xl font-black text-text">
+                    {results.netWpm} WPM &bull; {results.accuracy}% Accuracy &bull; {results.durationSeconds}s
+                  </div>
+                  <p className="text-[11px] font-mono text-text-muted">
+                    Watch remaining cars cross the finish line above, then click &ldquo;View Full Result&rdquo; whenever you&apos;re ready.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPhase('RESULT')}
+                    className="clip-esports bg-gradient-to-r from-primary to-accent px-6 py-3 text-xs sm:text-sm font-black uppercase tracking-wider text-white shadow-lg shadow-primary/30 hover:brightness-110 transition-all flex items-center space-x-2"
+                  >
+                    <Trophy className="h-4 w-4" />
+                    <span>View Full Result</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetToSetup}
+                    className="clip-esports border border-white/15 bg-surface-light px-4 py-3 text-xs font-bold uppercase text-text hover:border-accent/50 transition"
+                  >
+                    Back to Practice
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Finish-Line Arrival Order Ticker */}
+              {finishers.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10 text-[11px] font-mono">
+                  <span className="text-text-dim font-bold uppercase">Live Arrivals:</span>
+                  {finishers.map((fin) => (
+                    <span
+                      key={fin.userId}
+                      className={`px-2.5 py-1 rounded-lg border ${
+                        fin.isCurrentPlayer
+                          ? 'bg-accent/20 border-accent text-accent font-bold'
+                          : 'bg-surface-dark border-white/10 text-text-muted'
+                      }`}
+                    >
+                      #{fin.rank} {fin.username} ({fin.finishTimeSeconds}s)
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
   }
 
   // =========================================================================
-  // PHASE 3: PRACTICE FINISH RESULT PAGE
+  // PHASE 3: PRO-LEVEL PRACTICE TELEMETRY RESULT PAGE
   // =========================================================================
   if (phase === 'RESULT' && results) {
+    const efficiencyPct =
+      results.rawWpm > 0 ? Math.min(100, Math.round((results.netWpm / results.rawWpm) * 100)) : 100;
+    const speedTier =
+      results.netWpm >= 110
+        ? { label: 'GRANDMASTER APEX', color: 'text-amber-400 border-amber-400/40 bg-amber-400/15' }
+        : results.netWpm >= 80
+        ? { label: 'ELITE PRO DRIVER', color: 'text-accent border-accent/40 bg-accent/15' }
+        : results.netWpm >= 50
+        ? { label: 'COMPETITIVE TIER', color: 'text-primary border-primary/40 bg-primary/15' }
+        : { label: 'TRACK CHALLENGER', color: 'text-emerald-400 border-emerald-400/40 bg-emerald-400/15' };
+    const missEntries = Object.entries((results.keyMissMap || {}) as Record<string, number>).sort(
+      (a, b) => b[1] - a[1],
+    );
+    const xpGained = Math.round(results.netWpm * 1.5 + (results.won ? 150 : 30));
+
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
-        <div className="glass-panel action-stripe-top rounded-3xl border border-primary/40 bg-surface-dark/95 p-6 sm:p-10 text-center shadow-2xl space-y-6">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/20 text-primary">
-            <Trophy className="h-8 w-8 text-warning" />
-          </div>
-
-          <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-black text-text">
-              {results.won
-                ? `🏆 1ST PLACE CHAMPION! (Beat ${results.totalRacers - 1} Racers)`
-                : `FINISHED RANK #${results.rank} OF ${results.totalRacers}`}
-            </h1>
-            <p className="mt-1 text-xs text-text-muted font-mono">
-              {passage.title} • Completed in {results.durationSeconds}s
-            </p>
-          </div>
-
-          {/* Score & Performance Breakdown */}
-          <div className="mx-auto grid max-w-2xl grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-2xl border border-primary/20 bg-surface p-4">
-              <div className="font-mono text-3xl font-black text-accent">{results.netWpm}</div>
-              <div className="text-[11px] uppercase font-bold text-text-muted mt-1">Net WPM</div>
-            </div>
-            <div className="rounded-2xl border border-emerald-500/20 bg-surface p-4">
-              <div className="font-mono text-3xl font-black text-emerald-400">{results.accuracy}%</div>
-              <div className="text-[11px] uppercase font-bold text-text-muted mt-1">Accuracy</div>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-surface p-4">
-              <div className="font-mono text-3xl font-black text-text">
-                #{results.rank} <span className="text-sm text-text-muted">/ {results.totalRacers}</span>
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:py-10 sm:px-6 lg:px-8 space-y-6">
+        <div className="hud-panel action-stripe-top rounded-3xl border border-primary/40 bg-surface-dark/95 p-5 sm:p-8 lg:p-10 shadow-2xl space-y-7">
+          {/* Header Result Banner */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
+            <div className="flex items-center space-x-4">
+              <div className="clip-esports flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center bg-gradient-to-br from-primary/30 to-accent/30 border border-accent/40 shrink-0">
+                <Trophy className={`h-7 w-7 sm:h-8 sm:w-8 ${results.won ? 'text-amber-400' : 'text-accent'}`} />
               </div>
-              <div className="text-[11px] uppercase font-bold text-text-muted mt-1">Rank</div>
-            </div>
-            <div className="rounded-2xl border border-secondary/20 bg-surface p-4">
-              <div className="font-mono text-3xl font-black text-secondary">
-                +{Math.round(results.netWpm * 1.5 + (results.won ? 150 : 30))}
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-mono font-bold uppercase ${speedTier.color}`}>
+                    {speedTier.label}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-surface-light text-[10px] font-mono text-text-muted uppercase">
+                    {results.difficultyUsed === 'ADVANCED' ? 'HARD' : results.difficultyUsed} &bull; {language}
+                  </span>
+                </div>
+                <h1 className="font-display text-xl sm:text-3xl font-black text-text">
+                  {results.won
+                    ? `1st Place Champion! (Beat ${results.totalRacers - 1} Racers)`
+                    : `Finished Rank #${results.rank} of ${results.totalRacers}`}
+                </h1>
+                <p className="mt-1 text-xs text-text-muted font-mono">
+                  {passage.title} &bull; Completed in {results.durationSeconds}s
+                </p>
               </div>
-              <div className="text-[11px] uppercase font-bold text-text-muted mt-1">XP Gained</div>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5 shrink-0">
+              <button
+                onClick={resetToSetup}
+                className="clip-esports-sm flex items-center space-x-2 rounded-xl border border-white/15 bg-surface px-4 py-2.5 text-xs font-bold text-text hover:bg-surface-light transition"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Back to Practice</span>
+              </button>
+              <button
+                onClick={startRaceCountdown}
+                className="clip-esports-sm flex items-center space-x-2 rounded-xl bg-gradient-to-r from-primary to-accent px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-primary/25 hover:brightness-110 transition"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>Race Again</span>
+              </button>
             </div>
           </div>
 
-          {/* Finish Line Arrivals Ranking */}
-          <div className="mx-auto max-w-2xl rounded-2xl border border-white/10 bg-surface/60 p-4 text-left space-y-3">
+          {/* Pro 6-Card Telemetry Matrix */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="rounded-2xl border border-accent/30 bg-surface p-4 text-center">
+              <div className="font-mono text-2xl sm:text-3xl font-black text-accent">{results.netWpm}</div>
+              <div className="text-[10px] uppercase font-mono font-bold text-text-muted mt-1">Net WPM</div>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-surface p-4 text-center">
+              <div className="font-mono text-2xl sm:text-3xl font-black text-text">{results.rawWpm}</div>
+              <div className="text-[10px] uppercase font-mono font-bold text-text-muted mt-1">Raw WPM</div>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/30 bg-surface p-4 text-center">
+              <div className="font-mono text-2xl sm:text-3xl font-black text-emerald-400">{results.accuracy}%</div>
+              <div className="text-[10px] uppercase font-mono font-bold text-text-muted mt-1">Accuracy</div>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-surface p-4 text-center">
+              <div className="font-mono text-2xl sm:text-3xl font-black text-amber-400">
+                #{results.rank}
+                <span className="text-xs text-text-muted font-normal">/{results.totalRacers}</span>
+              </div>
+              <div className="text-[10px] uppercase font-mono font-bold text-text-muted mt-1">Position</div>
+            </div>
+            <div className="rounded-2xl border border-primary/30 bg-surface p-4 text-center">
+              <div className="font-mono text-2xl sm:text-3xl font-black text-primary">{results.maxStreak ?? 0}</div>
+              <div className="text-[10px] uppercase font-mono font-bold text-text-muted mt-1">Best Streak</div>
+            </div>
+            <div className="rounded-2xl border border-secondary/30 bg-surface p-4 text-center">
+              <div className="font-mono text-2xl sm:text-3xl font-black text-secondary">+{xpGained}</div>
+              <div className="text-[10px] uppercase font-mono font-bold text-text-muted mt-1">XP Gained</div>
+            </div>
+          </div>
+
+          {/* Analytics Row: Speed Efficiency + Key-Miss Heatmap */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Precision & Telemetry Breakdown */}
+            <div className="rounded-2xl border border-white/10 bg-surface/70 p-5 space-y-4 text-left">
+              <div className="flex items-center justify-between text-xs font-mono font-bold uppercase text-text-muted">
+                <span className="flex items-center space-x-2">
+                  <Gauge className="h-4 w-4 text-accent" />
+                  <span>Speed &amp; Keystroke Precision</span>
+                </span>
+                <span className="text-accent">{efficiencyPct}% Clean Ratio</span>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-full rounded-full bg-surface-dark overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-primary via-accent to-emerald-400"
+                    style={{ width: `${efficiencyPct}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[11px] font-mono text-text-muted">
+                  <span>Correct Chars: <strong className="text-emerald-400">{results.correctChars ?? passage.content.length}</strong></span>
+                  <span>Typos Caught: <strong className="text-rose-400">{results.totalErrors ?? 0}</strong></span>
+                </div>
+              </div>
+            </div>
+
+            {/* Key-Miss Diagnostics */}
+            <div className="rounded-2xl border border-white/10 bg-surface/70 p-5 space-y-3 text-left">
+              <div className="flex items-center justify-between text-xs font-mono font-bold uppercase text-text-muted">
+                <span className="flex items-center space-x-2">
+                  <Zap className="h-4 w-4 text-amber-400" />
+                  <span>Weak-Key Breakdown</span>
+                </span>
+                <span>{missEntries.length > 0 ? `${missEntries.length} Missed Keys` : 'Flawless'}</span>
+              </div>
+
+              {missEntries.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {missEntries.slice(0, 10).map(([char, count]) => (
+                    <span
+                      key={char}
+                      className="px-2.5 py-1 rounded-lg bg-danger/15 border border-danger/35 text-danger font-mono text-xs font-bold"
+                    >
+                      &lsquo;{char}&rsquo; &times; {count}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs font-mono text-emerald-400">
+                  Zero missed keys recorded — clean throttle control on every word!
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Live Finish-Line Standings & Split Deltas */}
+          <div className="rounded-2xl border border-white/10 bg-surface/60 p-4 sm:p-5 text-left space-y-3">
             <div className="flex items-center justify-between text-xs font-mono font-bold text-text-muted uppercase">
               <span className="flex items-center space-x-2">
                 <Flag className="h-3.5 w-3.5 text-emerald-400" />
-                <span>Practice Rankings</span>
+                <span>Full Grid Timing Tower</span>
               </span>
-              <span>{finishers.length} / {racers.length} Finished</span>
+              <span>{finishers.length} / {racers.length} Crossed Line</span>
             </div>
 
-            <div className="space-y-1.5 font-mono text-xs max-h-60 overflow-y-auto">
+            <div className="space-y-1.5 font-mono text-xs max-h-64 overflow-y-auto">
               {[...racers]
                 .sort((a, b) => (a.rankPosition || 999) - (b.rankPosition || 999))
                 .slice(0, 10)
@@ -669,40 +846,26 @@ export default function PracticePage() {
                   return (
                     <div
                       key={r.userId}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl border ${
+                      className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border ${
                         r.isCurrentPlayer
-                          ? 'bg-primary/20 text-white font-bold border-primary/40'
+                          ? 'bg-primary/20 text-text font-bold border-primary/40'
                           : 'bg-surface-dark/70 border-white/5 text-text-muted'
                       }`}
                     >
-                      <div className="flex items-center space-x-2.5">
-                        <span className="text-accent font-bold">#{fin?.rank || r.rankPosition}</span>
-                        <span>{r.username}</span>
+                      <div className="flex items-center space-x-2.5 min-w-0">
+                        <span className="text-accent font-black">#{fin?.rank || r.rankPosition}</span>
+                        <span className="truncate">{r.username}</span>
+                        {r.isCurrentPlayer && (
+                          <span className="px-1.5 py-0.5 rounded bg-accent text-black text-[9px] font-black">YOU</span>
+                        )}
                       </div>
-                      <span>
-                        {fin ? `${fin.wpm} WPM • ${fin.finishTimeSeconds}s` : `${Math.round(r.progressPercent)}%`}
+                      <span className="text-[11px]">
+                        {fin ? `${fin.wpm} WPM • ${fin.finishTimeSeconds}s` : `Racing (${Math.round(r.progressPercent)}%)`}
                       </span>
                     </div>
                   );
                 })}
             </div>
-          </div>
-
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <button
-              onClick={resetToSetup}
-              className="flex items-center space-x-2 rounded-xl border border-white/15 bg-surface px-6 py-3 text-xs font-bold text-text hover:bg-surface-light transition"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              <span>Back to Practice Room</span>
-            </button>
-            <button
-              onClick={startRaceCountdown}
-              className="flex items-center space-x-2 rounded-xl bg-gradient-to-r from-primary to-accent px-6 py-3 text-xs font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 transition"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              <span>Race Again</span>
-            </button>
           </div>
         </div>
       </div>
@@ -813,7 +976,7 @@ export default function PracticePage() {
                     Difficulty & AI Bot Speed
                   </label>
                   <span className="text-[10px] font-mono text-accent">
-                    {difficulty === 'EASY' ? '22–38 WPM' : difficulty === 'MEDIUM' ? '46–68 WPM' : '74–106 WPM'}
+                    {difficulty === 'EASY' ? '18–32 WPM' : difficulty === 'MEDIUM' ? '48–68 WPM' : '88–132 WPM'}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
