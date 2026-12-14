@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, setAuthSession } from '../../lib/api';
+import { reconnectRacingSocket } from '../../lib/socket';
 import { getUserRole } from '../../lib/roleGuard';
 import { LogIn, Lock, Mail, AlertCircle } from 'lucide-react';
 
@@ -14,6 +15,12 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.search.includes('expired=1')) {
+      setError('Your session expired. Please sign in again.');
+    }
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -21,7 +28,8 @@ export default function LoginPage() {
 
     try {
       const res = await api.login({ email, password });
-      setAuthSession(res.user, res.accessToken);
+      setAuthSession(res.user, res.accessToken, res.refreshToken);
+      reconnectRacingSocket();
       const role = getUserRole(res.user);
       router.push(role === 'ADMIN' ? '/admin' : '/practice');
     } catch (err: any) {

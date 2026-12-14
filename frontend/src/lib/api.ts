@@ -7,6 +7,7 @@ export interface UserSession {
   roles: string[];
   country: string;
   accessToken: string;
+  refreshToken?: string;
   isEmailVerified?: boolean;
 }
 
@@ -15,25 +16,100 @@ export const getAuthToken = (): string | null => {
   return localStorage.getItem('keyrush_token');
 };
 
+export const getRefreshToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('keyrush_refresh_token');
+};
+
 export const getCurrentUser = (): UserSession | null => {
   if (typeof window === 'undefined') return null;
   const user = localStorage.getItem('keyrush_user');
   return user ? JSON.parse(user) : null;
 };
 
-export const setAuthSession = (user: any, token: string) => {
+export const setAuthSession = (user: any, token: string, refreshToken?: string) => {
   if (typeof window === 'undefined') return;
   localStorage.setItem('keyrush_token', token);
-  localStorage.setItem('keyrush_user', JSON.stringify({ ...user, accessToken: token }));
+  if (refreshToken) {
+    localStorage.setItem('keyrush_refresh_token', refreshToken);
+  }
+  localStorage.setItem(
+    'keyrush_user',
+    JSON.stringify({ ...user, accessToken: token }),
+  );
+  window.dispatchEvent(new CustomEvent('keyrush:auth-refreshed'));
 };
 
 export const clearAuthSession = () => {
   if (typeof window === 'undefined') return;
   localStorage.removeItem('keyrush_token');
+  localStorage.removeItem('keyrush_refresh_token');
   localStorage.removeItem('keyrush_user');
+  window.dispatchEvent(new CustomEvent('keyrush:auth-cleared'));
 };
 
-async function apiFetch(endpoint: string, options: RequestInit = {}) {
+export const isTokenExpiringSoon = (token?: string | null, bufferSeconds: number = 60): boolean => {
+  if (!token) return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (!payload?.exp) return false;
+    return payload.exp * 1000 <= Date.now() + bufferSeconds * 1000;
+  } catch {
+    return true;
+  }
+};
+
+let refreshPromise: Promise<string | null> | null = null;
+
+export const refreshAccessToken = async (): Promise<string | null> => {
+  if (typeof window === 'undefined') return null;
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const refreshToken = getRefreshToken();
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
+      });
+
+      if (!res.ok) {
+        clearAuthSession();
+        return null;
+      }
+
+      const data = await res.json();
+      if (!data?.accessToken) {
+        clearAuthSession();
+        return null;
+      }
+
+      const existingUser = getCurrentUser();
+      if (existingUser) {
+        setAuthSession(existingUser, data.accessToken, data.refreshToken);
+      } else {
+        localStorage.setItem('keyrush_token', data.accessToken);
+        if (data.refreshToken) {
+          localStorage.setItem('keyrush_refresh_token', data.refreshToken);
+        }
+        window.dispatchEvent(new CustomEvent('keyrush:auth-refreshed'));
+      }
+      return data.accessToken;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+};
+
+async function apiFetch(endpoint: string, options: RequestInit = {}, _retried = false): Promise<any> {
   const token = getAuthToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -44,20 +120,30 @@ async function apiFetch(endpoint: string, options: RequestInit = {}) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  try {
-    const res = await fetch(`${API_BASE}${endpoint}`, {
-      ...options,
-      headers,
-    });
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    ...options,
+    credentials: 'include',
+    headers,
+  });
 
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || 'API request failed');
+  const isAuthBypass =
+    endpoint.startsWith('/auth/login') ||
+    endpoint.startsWith('/auth/register') ||
+    endpoint.startsWith('/auth/refresh');
+
+  if (res.status === 401 && !_retried && !isAuthBypass && typeof window !== 'undefined') {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return apiFetch(endpoint, options, true);
     }
-    return data;
-  } catch (err: any) {
-    throw err;
+    clearAuthSession();
   }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'API request failed');
+  }
+  return data;
 }
 
 export const api = {

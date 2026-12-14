@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getCurrentUser, clearAuthSession, UserSession } from '../lib/api';
+import { disconnectRacingSocket } from '../lib/socket';
 import { getUserRole, AppRole } from '../lib/roleGuard';
 import CommandPalette from './CommandPalette';
 import NotificationCenter from './NotificationCenter';
@@ -50,6 +51,18 @@ export default function Navbar() {
     }
   }, [pathname]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncAuth = () => setUser(getCurrentUser());
+    const clearAuth = () => setUser(null);
+    window.addEventListener('keyrush:auth-refreshed', syncAuth);
+    window.addEventListener('keyrush:auth-cleared', clearAuth);
+    return () => {
+      window.removeEventListener('keyrush:auth-refreshed', syncAuth);
+      window.removeEventListener('keyrush:auth-cleared', clearAuth);
+    };
+  }, []);
+
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
@@ -61,6 +74,7 @@ export default function Navbar() {
   };
 
   const handleLogout = () => {
+    disconnectRacingSocket();
     clearAuthSession();
     setUser(null);
     window.location.href = '/';

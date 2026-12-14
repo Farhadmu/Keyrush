@@ -3,9 +3,9 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { api, getCurrentUser, UserSession } from '../../lib/api';
+import { api, getCurrentUser, getAuthToken, isTokenExpiringSoon, refreshAccessToken, clearAuthSession, UserSession } from '../../lib/api';
 import { checkGamingAccess } from '../../lib/roleGuard';
-import { getRacingSocket } from '../../lib/socket';
+import { getRacingSocket, reconnectRacingSocket } from '../../lib/socket';
 import ThreeArena from '../../game/three/ThreeArena';
 import { TrackTheme, CameraMode, TRACK_THEMES } from '../../game/three/TrackCatalog';
 import { TrackEnvironmentSelector, CameraAngleSelector } from '../../components/RaceSetupSelectors';
@@ -96,6 +96,7 @@ function MultiplayerContent() {
   const [searchingPlayers, setSearchingPlayers] = useState(false);
 
   const seqRef = useRef(1);
+  const authRetryRef = useRef(false);
   const currentUserRef = useRef<UserSession | null>(null);
   const activeRoomRef = useRef<any | null>(null);
   activeRoomRef.current = activeRoom;
@@ -112,33 +113,51 @@ function MultiplayerContent() {
     currentUserRef.current = user;
     loadRooms();
 
-    if (user) {
+    let cancelled = false;
+
+    const initMultiplayerSession = async () => {
+      if (!user) return;
+
+      if (isTokenExpiringSoon(getAuthToken())) {
+        const refreshed = await refreshAccessToken();
+        if (cancelled) return;
+        if (!refreshed) {
+          clearAuthSession();
+          setCurrentUser(null);
+          currentUserRef.current = null;
+          router.replace('/login?expired=1');
+          return;
+        }
+      }
+
       api
         .getMyGarage()
         .then((g) => {
+          if (cancelled) return;
           if (g?.customizations) setGarageCustomizations(g.customizations);
           if (g?.selectedCarId && VEHICLE_CLASSES.some((c) => c.id === g.selectedCarId)) {
             setSelectedCar(g.selectedCarId);
           }
         })
         .catch(() => {});
-      const socket = getRacingSocket();
-      if (!socket.connected) {
-        socket.connect();
-      }
+
+      const socket = reconnectRacingSocket();
       registerSocketListeners(socket, user);
+      socket.connect();
 
       const joinTarget = searchParams.get('join') || searchParams.get('roomId');
       if (joinTarget) {
         const cleanCode = joinTarget.trim().toUpperCase();
-        // Slight delay ensures socket auth handshake completes
         setTimeout(() => {
           joinRoom(cleanCode);
         }, 250);
       }
-    }
+    };
+
+    initMultiplayerSession();
 
     return () => {
+      cancelled = true;
       const socket = getRacingSocket();
       socket.off('race:joined');
       socket.off('room:updated');
@@ -374,8 +393,26 @@ function MultiplayerContent() {
       loadRooms();
     });
 
-    socket.on('race:error', (err: any) => {
+    socket.on('race:error', async (err: any) => {
       setSavingSettings(false);
+      if (err?.code === 'AUTH_FAILED' || err?.code === 'INVALID_TOKEN') {
+        if (!authRetryRef.current) {
+          authRetryRef.current = true;
+          const newToken = await refreshAccessToken();
+          if (newToken) {
+            setErrorMsg(null);
+            const freshSocket = reconnectRacingSocket();
+            registerSocketListeners(freshSocket, user);
+            freshSocket.connect();
+            return;
+          }
+        }
+        clearAuthSession();
+        setCurrentUser(null);
+        currentUserRef.current = null;
+        router.replace('/login?expired=1');
+        return;
+      }
       setErrorMsg(err.message || 'Multiplayer error');
     });
   };

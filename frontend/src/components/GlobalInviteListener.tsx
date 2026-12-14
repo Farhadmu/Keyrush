@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Flame, Check, X, Users } from 'lucide-react';
-import { getCurrentUser } from '../lib/api';
+import { getCurrentUser, getAuthToken, isTokenExpiringSoon, refreshAccessToken } from '../lib/api';
 import { getUserRole } from '../lib/roleGuard';
 import { getRacingSocket } from '../lib/socket';
 
@@ -31,11 +31,7 @@ export default function GlobalInviteListener() {
     if (!user) return;
     if (getUserRole(user) === 'ADMIN') return;
 
-    const socket = getRacingSocket();
-    if (!socket.connected) {
-      socket.connect();
-    }
-
+    let cancelled = false;
     const handleInvited = (payload: RoomInvitePayload) => {
       setInvites((prev) => {
         if (prev.some((i) => i.roomId === payload.roomId && i.fromUserId === payload.fromUserId)) {
@@ -45,9 +41,25 @@ export default function GlobalInviteListener() {
       });
     };
 
-    socket.on('room:invited', handleInvited);
+    const initSocket = async () => {
+      if (isTokenExpiringSoon(getAuthToken())) {
+        const refreshed = await refreshAccessToken();
+        if (!refreshed || cancelled) return;
+      }
+      if (cancelled) return;
+      const socket = getRacingSocket();
+      socket.off('room:invited', handleInvited);
+      socket.on('room:invited', handleInvited);
+      if (!socket.connected) {
+        socket.connect();
+      }
+    };
+
+    initSocket();
 
     return () => {
+      cancelled = true;
+      const socket = getRacingSocket();
       socket.off('room:invited', handleInvited);
     };
   }, []);

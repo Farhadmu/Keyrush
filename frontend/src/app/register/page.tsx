@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, setAuthSession } from '../../lib/api';
+import { reconnectRacingSocket } from '../../lib/socket';
 import { UserPlus, User, Mail, Lock, Globe, AlertCircle } from 'lucide-react';
 
 export default function RegisterPage() {
@@ -29,7 +30,8 @@ export default function RegisterPage() {
         country,
         languagePreference,
       });
-      setAuthSession(res.user, res.accessToken);
+      setAuthSession(res.user, res.accessToken, res.refreshToken);
+      reconnectRacingSocket();
       router.push('/practice');
     } catch (err: any) {
       setError(err.message || 'Registration failed.');
