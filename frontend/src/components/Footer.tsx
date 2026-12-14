@@ -36,6 +36,11 @@ export default function Footer() {
               <li><span className="inline-flex items-center text-emerald-400">● 3–7 Player Multiplayer Gateways Online</span></li>
               <li><span className="inline-flex items-center text-accent">● Strict Two-Role System (PLAYER & ADMIN)</span></li>
               <li><span className="text-text-dim">Dual Language (EN & BN IME) Supported</span></li>
+              <li>
+                <Link href="/developer" className="inline-flex items-center space-x-1 text-accent hover:underline font-mono font-semibold">
+                  <span>&lt;/&gt; Architect &amp; Developer Profile</span>
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

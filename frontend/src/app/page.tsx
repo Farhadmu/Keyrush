@@ -414,11 +414,11 @@ export default function HomePage() {
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.08 }}
-            className="lg:col-span-7 flex flex-col"
+            className="lg:col-span-7 flex flex-col justify-center"
           >
-            <div className="hud-panel rounded-2xl p-2 sm:p-3 flex-1 flex flex-col justify-between shadow-2xl border border-white/10 relative overflow-hidden">
+            <div className="hud-panel rounded-2xl p-2.5 sm:p-3 flex flex-col space-y-2.5 shadow-2xl border border-white/10 relative overflow-hidden">
               {/* Top Broadcast Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2.5 text-[11px] font-mono">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-2 pt-0.5 text-[11px] font-mono">
                 <div className="flex items-center space-x-2">
                   <span className="inline-block h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="font-bold text-text uppercase tracking-wider">
@@ -441,7 +441,7 @@ export default function HomePage() {
               </div>
 
               {/* 3D Viewport */}
-              <div className="relative rounded-xl overflow-hidden border border-white/10 min-h-[340px] sm:min-h-[410px] bg-surface-dark">
+              <div className="relative rounded-xl overflow-hidden border border-white/10 bg-surface-dark">
                 <ThreeArena
                   racers={heroRacers}
                   raceStarted={true}
@@ -494,6 +494,14 @@ export default function HomePage() {
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/* Compact Bottom Circuit Telemetry Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-0.5 text-[11px] font-mono text-text-muted">
+                <span className="truncate">{selectedTrackMeta.desc}</span>
+                <span className="text-[10px] text-accent font-bold shrink-0">
+                  {selectedTrackMeta.badge} • 60 FPS WEBGL
+                </span>
               </div>
             </div>
           </motion.div>
