@@ -7,14 +7,16 @@ export default function Footer() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
           <div className="space-y-4">
-            <div className="flex items-center space-x-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary font-bold text-white">
+            <div className="flex items-center space-x-2.5">
+              <div className="clip-esports-sm flex h-8 w-8 items-center justify-center bg-gradient-to-br from-primary to-accent font-display font-black italic text-white">
                 K
               </div>
-              <span className="font-display text-lg font-bold text-text">KEYRUSH</span>
+              <span className="font-display text-lg font-black tracking-wider text-text">
+                KEY<span className="text-accent">RUSH</span>
+              </span>
             </div>
             <p className="text-xs leading-relaxed text-text-dim">
-              The premier global multiplayer typing esports platform. Compete in live 3–7 player contest rooms, customize 3D hypercars, and master keyboard velocity.
+              Global 3D multiplayer typing motorsport platform. Compete in private 3–7 player contest rooms, customize 7 distinct 3D vehicles, and master keyboard velocity.
             </p>
           </div>
 

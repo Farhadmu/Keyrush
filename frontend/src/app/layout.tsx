@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import AnimatedRacingBackdrop from '../components/AnimatedRacingBackdrop';
+import CarCursorOverlay from '../components/CarCursorOverlay';
 
 export const metadata: Metadata = {
   title: 'KEYRUSH — Action Multiplayer 3D Typing Racing Platform',
@@ -30,10 +32,14 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen flex flex-col justify-between cyber-grid">
-        <Navbar />
-        <main className="flex-1 w-full">{children}</main>
-        <Footer />
+      <body className="min-h-screen flex flex-col justify-between cyber-grid relative selection:bg-accent/30 selection:text-text">
+        <AnimatedRacingBackdrop />
+        <CarCursorOverlay />
+        <div className="relative z-10 flex min-h-screen flex-col justify-between">
+          <Navbar />
+          <main className="flex-1 w-full">{children}</main>
+          <Footer />
+        </div>
       </body>
     </html>
   );

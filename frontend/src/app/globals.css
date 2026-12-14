@@ -197,3 +197,51 @@ html.light .text-glow-purple {
 .animate-shake {
   animation: shake 0.25s ease-in-out;
 }
+
+/* Global Custom Car Mouse Cursor (Fine-pointer desktop only) */
+html.custom-car-cursor,
+html.custom-car-cursor * {
+  cursor: none !important;
+}
+
+/* Esports & Motorsport Architectural Surfaces */
+.clip-esports {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+
+.clip-esports-sm {
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+
+.hud-panel {
+  position: relative;
+  background: var(--color-surface-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+html.light .hud-panel {
+  border-color: rgba(15, 23, 42, 0.12);
+  box-shadow: 0 14px 36px -18px rgba(15, 23, 42, 0.18), 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.hud-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.022) 0px,
+    rgba(255, 255, 255, 0.022) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+html.light .hud-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(15, 23, 42, 0.025) 0px,
+    rgba(15, 23, 42, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}

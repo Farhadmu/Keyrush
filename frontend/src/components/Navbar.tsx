@@ -104,18 +104,19 @@ export default function Navbar() {
   const dashboardLabel = isAdmin ? 'Admin Console' : 'Dashboard';
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-background/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 w-full border-b border-white/10 bg-background/85 backdrop-blur-xl shadow-sm shadow-black/20">
+      <div className="h-[2px] w-full bg-gradient-to-r from-primary via-accent to-secondary opacity-80" />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center space-x-3 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/25 transition-transform group-hover:scale-105">
+          <div className="clip-esports-sm flex h-10 w-10 items-center justify-center bg-gradient-to-br from-primary to-accent shadow-lg shadow-primary/25 transition-transform group-hover:scale-105">
             <span className="font-display text-xl font-black italic text-white tracking-wider">K</span>
           </div>
           <div className="flex flex-col">
             <span className="font-display text-xl font-black tracking-wider text-text">
               KEY<span className="text-accent text-glow-cyan">RUSH</span>
             </span>
-            <span className="text-[9px] font-mono tracking-widest text-text-muted uppercase">Global Esports</span>
+            <span className="text-[9px] font-mono tracking-widest text-text-muted uppercase">Esports Racing Grid</span>
           </div>
         </Link>
 
@@ -128,13 +129,13 @@ export default function Navbar() {
               <Link
                 key={item.name}
                 href={item.href}
-                className={`flex items-center space-x-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-all ${
+                className={`clip-esports-sm flex items-center space-x-2 px-3.5 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
                   isActive
-                    ? 'border border-primary/30 bg-primary/10 text-primary shadow-sm shadow-primary/20'
+                    ? 'border border-accent/40 bg-accent/15 text-accent shadow-sm shadow-accent/15'
                     : 'text-text-muted hover:bg-surface-light hover:text-text'
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
                 <span>{item.name}</span>
               </Link>
             );
@@ -237,7 +238,7 @@ export default function Navbar() {
               </Link>
               <Link
                 href="/register"
-                className="rounded-lg bg-gradient-to-r from-primary to-accent px-4 py-1.5 text-xs font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 transition-all"
+                className="clip-esports-sm bg-gradient-to-r from-primary to-accent px-4 py-2 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-primary/25 hover:brightness-110 transition-all"
               >
                 Start Racing
               </Link>
