@@ -209,12 +209,16 @@ export const api = {
   getUserRaceHistory: (limit: number = 20) => apiFetch(`/racing/history?limit=${limit}`),
 
   // Multiplayer
+  getMyRooms: () => apiFetch('/multiplayer/rooms'),
   getPublicRooms: () => apiFetch('/multiplayer/rooms'),
+  getRoomQuota: () => apiFetch('/multiplayer/quota'),
   getRoom: (id: string) => apiFetch(`/multiplayer/rooms/${encodeURIComponent(id)}`),
   getRoomResults: (id: string) => apiFetch(`/multiplayer/rooms/${encodeURIComponent(id)}/results`),
   searchOnlinePlayers: (query: string = '', roomId?: string) =>
     apiFetch(`/multiplayer/online-players?q=${encodeURIComponent(query)}${roomId ? `&roomId=${encodeURIComponent(roomId)}` : ''}`),
   createRoom: (payload: any) => apiFetch('/multiplayer/rooms', { method: 'POST', body: JSON.stringify(payload) }),
+  leaveRoomHttp: (id: string) => apiFetch(`/multiplayer/rooms/${encodeURIComponent(id)}/leave`, { method: 'POST' }),
+  deleteRoom: (id: string) => apiFetch(`/multiplayer/rooms/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updateRoomSettings: (id: string, payload: any) =>
     apiFetch(`/multiplayer/rooms/${encodeURIComponent(id)}/settings`, { method: 'PATCH', body: JSON.stringify(payload) }),
 

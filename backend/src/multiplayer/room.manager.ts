@@ -3,13 +3,25 @@ import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
+  Optional,
   Logger,
 } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import * as crypto from 'crypto';
 import { TypingService } from '../typing/typing.service';
 import { RacingService } from '../racing/racing.service';
 import { RedisService } from '../common/redis/redis.service';
 import { AiService } from '../common/ai/ai.service';
+import {
+  ContestRoom,
+  ContestRoomDocument,
+  RoomCreationRecord,
+  RoomCreationRecordDocument,
+} from './schemas/contest-room.schema';
+
+export const MAX_ROOMS_PER_15H = 2;
+export const ROOM_CREATION_WINDOW_MS = 15 * 60 * 60 * 1000; // 15 hours
 
 export enum RoomState {
   WAITING = 'WAITING',
@@ -82,6 +94,7 @@ export interface MultiplayerRoom {
   name: string;
   isPrivate: boolean;
   passcode?: string;
+  creatorUserId: string;
   hostUserId: string;
   minPlayers: number; // strictly 3 for player contest rooms
   maxPlayers: number; // strictly 3 to 7 for player contests (default 7)
@@ -122,55 +135,16 @@ export class RoomManager {
   private rooms: Map<string, MultiplayerRoom> = new Map();
   private userActiveRoom: Map<string, string> = new Map();
   private onlinePlayers: Map<string, OnlinePlayerPresence> = new Map();
+  private creationHistory: Map<string, number[]> = new Map();
 
   constructor(
     private readonly typingService: TypingService,
     private readonly racingService: RacingService,
     private readonly redisService: RedisService,
     private readonly aiService: AiService,
-  ) {
-    this.seedDefaultPublicRooms();
-  }
-
-  private async seedDefaultPublicRooms() {
-    try {
-      const passage = await this.typingService.getRandomPassage('EN');
-      const roomId = 'ROOM-NEON-1';
-      const content = passage?.content || 'Accelerate through the digital highway of the typing grid at maximum speed.';
-      const title = passage?.title || 'Cyber Tarmac Sprint';
-      const wordCount = passage?.wordCount || 12;
-
-      this.rooms.set(roomId, {
-        roomId,
-        name: 'Cyber Tarmac Sprint',
-        isPrivate: false,
-        hostUserId: 'system_host',
-        minPlayers: 3,
-        maxPlayers: 7,
-        language: 'EN',
-        difficulty: 'MEDIUM',
-        wordCount,
-        trackTheme: 'neon_city',
-        state: RoomState.WAITING,
-        passage: {
-          id: (passage as any)?._id?.toString() || 'pass_default_1',
-          title,
-          content,
-          wordCount,
-          charCount: content.length,
-        },
-        participants: new Map(),
-        spectators: new Set(),
-        countdownSeconds: 5,
-        raceStartedAt: null,
-        createdAt: new Date(),
-        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-        replaySnapshots: [],
-      });
-    } catch (err: any) {
-      this.logger.warn(`Could not seed default public room: ${err.message}`);
-    }
-  }
+    @Optional() @InjectModel(ContestRoom.name) private readonly contestRoomModel?: Model<ContestRoomDocument>,
+    @Optional() @InjectModel(RoomCreationRecord.name) private readonly roomCreationRecordModel?: Model<RoomCreationRecordDocument>,
+  ) {}
 
   // ------------------------------------------------------------------
   // Online Presence Registry (Supports real-time player search & invites)
@@ -224,7 +198,6 @@ export class RoomManager {
         userId: p.userId,
         username: p.username,
         status: p.status,
-        currentRoomId: p.currentRoomId,
       });
     }
 
@@ -233,6 +206,136 @@ export class RoomManager {
 
   normalizeRoomCode(roomCode: string): string {
     return (roomCode || '').trim().toUpperCase();
+  }
+
+  async getRoomCreationQuota(userId: string): Promise<{
+    maxRooms: number;
+    usedInWindow: number;
+    remaining: number;
+    windowHours: number;
+    nextAvailableAt: string | null;
+  }> {
+    const now = Date.now();
+    const cutoff = now - ROOM_CREATION_WINDOW_MS;
+    let timestamps: number[] = [];
+
+    if (this.roomCreationRecordModel?.find) {
+      try {
+        const docs = await this.roomCreationRecordModel
+          .find({ userId, createdAt: { $gt: new Date(cutoff) } })
+          .sort({ createdAt: 1 })
+          .lean();
+        timestamps = docs.map((d: any) => new Date(d.createdAt).getTime());
+      } catch (err: any) {
+        this.logger.warn(`Quota DB lookup failed, using in-memory history: ${err.message}`);
+      }
+    }
+
+    // Merge / fallback to in-memory tracking (used when MongoDB model is mocked in unit tests)
+    if (!this.roomCreationRecordModel?.find) {
+      const mem = (this.creationHistory.get(userId) || []).filter((ts) => ts > cutoff);
+      this.creationHistory.set(userId, mem);
+      timestamps = mem.sort((a, b) => a - b);
+    }
+
+    const usedInWindow = timestamps.length;
+    const remaining = Math.max(0, MAX_ROOMS_PER_15H - usedInWindow);
+    const nextAvailableAt =
+      usedInWindow >= MAX_ROOMS_PER_15H
+        ? new Date(timestamps[0] + ROOM_CREATION_WINDOW_MS).toISOString()
+        : null;
+
+    return {
+      maxRooms: MAX_ROOMS_PER_15H,
+      usedInWindow,
+      remaining,
+      windowHours: 15,
+      nextAvailableAt,
+    };
+  }
+
+  private async recordRoomCreation(userId: string, roomId: string) {
+    const now = Date.now();
+    const cutoff = now - ROOM_CREATION_WINDOW_MS;
+    const mem = (this.creationHistory.get(userId) || []).filter((ts) => ts > cutoff);
+    mem.push(now);
+    this.creationHistory.set(userId, mem);
+
+    if (this.roomCreationRecordModel?.create) {
+      try {
+        await this.roomCreationRecordModel.create({
+          userId,
+          roomId,
+          createdAt: new Date(now),
+        });
+      } catch (err: any) {
+        this.logger.warn(`Failed to save room creation quota record: ${err.message}`);
+      }
+    }
+  }
+
+  private async persistRoomToMongo(room: MultiplayerRoom) {
+    if (!this.contestRoomModel?.findOneAndUpdate) return;
+    try {
+      const participantEntries = Array.from(room.participants.values());
+      await this.contestRoomModel.findOneAndUpdate(
+        { roomId: room.roomId },
+        {
+          $set: {
+            roomId: room.roomId,
+            name: room.name,
+            creatorUserId: room.creatorUserId,
+            hostUserId: room.hostUserId,
+            isPrivate: room.isPrivate,
+            minPlayers: room.minPlayers,
+            maxPlayers: room.maxPlayers,
+            language: room.language || 'EN',
+            difficulty: room.difficulty || 'MEDIUM',
+            wordCount: room.wordCount || room.passage?.wordCount || 50,
+            trackTheme: room.trackTheme || 'mountain_peak',
+            state: room.state,
+            passage: room.passage,
+            participantIds: participantEntries.map((p) => p.userId),
+            participantsSnapshot: participantEntries,
+            expiresAt: room.expiresAt,
+          },
+        },
+        { upsert: true, new: true },
+      );
+    } catch (err: any) {
+      this.logger.warn(`Failed to persist room ${room.roomId} to MongoDB: ${err.message}`);
+    }
+  }
+
+  private hydrateRoomFromDoc(doc: any): MultiplayerRoom {
+    const participants = new Map<string, RoomParticipant>();
+    if (Array.isArray(doc.participantsSnapshot)) {
+      for (const p of doc.participantsSnapshot) {
+        if (p?.userId) participants.set(p.userId, p);
+      }
+    }
+    return {
+      roomId: doc.roomId,
+      name: doc.name,
+      isPrivate: !!doc.isPrivate,
+      creatorUserId: doc.creatorUserId || doc.hostUserId,
+      hostUserId: doc.hostUserId || doc.creatorUserId,
+      minPlayers: doc.minPlayers || 3,
+      maxPlayers: doc.maxPlayers || 7,
+      language: doc.language || 'EN',
+      difficulty: doc.difficulty || 'MEDIUM',
+      wordCount: doc.wordCount || doc.passage?.wordCount || 50,
+      trackTheme: doc.trackTheme || 'mountain_peak',
+      state: (doc.state as RoomState) || RoomState.WAITING,
+      passage: doc.passage,
+      participants,
+      spectators: new Set(),
+      countdownSeconds: 5,
+      raceStartedAt: null,
+      createdAt: new Date(doc.createdAt || Date.now()),
+      expiresAt: new Date(doc.expiresAt || Date.now() + 24 * 60 * 60 * 1000),
+      replaySnapshots: [],
+    };
   }
 
   async createRoom(
@@ -253,14 +356,15 @@ export class RoomManager {
       throw new ForbiddenException('Guest users cannot create multiplayer rooms. Please log in.');
     }
 
-    // Check if user is already in an active in-progress race
-    if (this.userActiveRoom.has(hostUser.userId)) {
-      const existingRoomId = this.userActiveRoom.get(hostUser.userId)!;
-      const existingRoom = this.rooms.get(existingRoomId);
-      const existingParticipant = existingRoom?.participants.get(hostUser.userId);
-      if (existingRoom && existingRoom.state === RoomState.IN_PROGRESS && !existingParticipant?.exitedRace) {
-        throw new BadRequestException('A player cannot participate in multiple simultaneous active races.');
-      }
+    // Strict quota check: Maximum 2 rooms created per user within 15 hours
+    const quota = await this.getRoomCreationQuota(hostUser.userId);
+    if (quota.remaining <= 0 && quota.nextAvailableAt) {
+      const remainingMs = Math.max(0, new Date(quota.nextAvailableAt).getTime() - Date.now());
+      const hours = Math.floor(remainingMs / (60 * 60 * 1000));
+      const minutes = Math.max(1, Math.ceil((remainingMs % (60 * 60 * 1000)) / (60 * 1000)));
+      throw new BadRequestException(
+        `Room creation limit reached: You can create at most ${MAX_ROOMS_PER_15H} rooms every 15 hours. Please wait ${hours}h ${minutes}m before creating another room.`,
+      );
     }
 
     const max = options.maxPlayers ?? 7;
@@ -271,10 +375,13 @@ export class RoomManager {
     const language = (options.language || 'EN').toUpperCase();
     const difficulty = (options.difficulty || 'MEDIUM').toUpperCase();
     const requestedWordCount = options.wordCount ? Math.max(15, Math.min(400, Number(options.wordCount))) : undefined;
-    const trackTheme = options.trackTheme || 'neon_city';
+    const trackTheme = options.trackTheme || 'mountain_peak';
 
     let roomId = `ROOM-${Math.floor(1000 + Math.random() * 9000)}`;
-    while (this.rooms.has(roomId)) {
+    while (
+      this.rooms.has(roomId) ||
+      (this.contestRoomModel?.exists && (await this.contestRoomModel.exists({ roomId })))
+    ) {
       roomId = `ROOM-${Math.floor(1000 + Math.random() * 9000)}`;
     }
 
@@ -302,6 +409,7 @@ export class RoomManager {
       name: options.name || `${hostUser.username}'s Contest`,
       isPrivate: !!options.isPrivate,
       passcode: options.passcode,
+      creatorUserId: hostUser.userId,
       hostUserId: hostUser.userId,
       minPlayers: 3,
       maxPlayers: max,
@@ -322,13 +430,53 @@ export class RoomManager {
       countdownSeconds: 5,
       raceStartedAt: null,
       createdAt: new Date(),
-      expiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000),
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       replaySnapshots: [],
     };
 
     this.rooms.set(roomId, room);
+    await this.recordRoomCreation(hostUser.userId, roomId);
+    await this.persistRoomToMongo(room);
     await this.syncRoomToRedis(room);
     return room;
+  }
+
+  /**
+   * Creator-only permanent deletion: removes the room from MongoDB, Redis, memory,
+   * and frees all participant single-room locks.
+   */
+  async deleteRoom(
+    rawRoomId: string,
+    callerUserId: string,
+  ): Promise<{ deleted: true; roomId: string; participantUserIds: string[] }> {
+    const roomId = this.normalizeRoomCode(rawRoomId);
+    const room = (await this.getRoomOrHydrate(roomId)) || this.getRoom(rawRoomId);
+    if (!room) {
+      throw new NotFoundException(`Room ${roomId} not found.`);
+    }
+
+    if ((room.creatorUserId || room.hostUserId) !== callerUserId) {
+      throw new ForbiddenException('Only the creator of this room can permanently delete it.');
+    }
+
+    const participantUserIds = Array.from(room.participants.keys());
+    for (const uid of participantUserIds) {
+      this.userActiveRoom.delete(uid);
+      this.updatePlayerPresence(uid, 'ONLINE', undefined);
+      await this.redisService.del(`keyrush:lock:user:${uid}`).catch(() => {});
+    }
+
+    this.rooms.delete(room.roomId);
+    await this.redisService.del(`keyrush:room:${room.roomId}`).catch(() => {});
+    if (this.redisService?.srem) {
+      await this.redisService.srem('keyrush:active_rooms', room.roomId).catch(() => {});
+    }
+
+    if (this.contestRoomModel?.deleteOne) {
+      await this.contestRoomModel.deleteOne({ roomId: room.roomId });
+    }
+
+    return { deleted: true, roomId: room.roomId, participantUserIds };
   }
 
   async updateRoomSettings(
@@ -418,69 +566,108 @@ export class RoomManager {
       }
     }
 
+    await this.persistRoomToMongo(room);
     await this.syncRoomToRedis(room);
     return room;
   }
 
   async getRoomOrHydrate(roomId: string, forceFresh: boolean = false): Promise<MultiplayerRoom | undefined> {
-    let room = this.rooms.get(roomId);
+    const code = this.normalizeRoomCode(roomId);
+    let room = this.rooms.get(code) || this.rooms.get(roomId);
     if ((!room || forceFresh) && this.redisService?.get) {
       try {
-        const raw = await this.redisService.get(`keyrush:room:${roomId}`);
+        const raw = await this.redisService.get(`keyrush:room:${code}`);
         if (raw) {
           const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
           if (room) {
             // Update existing in-memory room without breaking object reference
             room.participants = new Map(parsed.participants || []);
             room.spectators = new Set(parsed.spectators || []);
+            if (!room.creatorUserId) room.creatorUserId = parsed.creatorUserId || parsed.hostUserId;
           } else {
             room = {
               ...parsed,
+              creatorUserId: parsed.creatorUserId || parsed.hostUserId,
               createdAt: new Date(parsed.createdAt || Date.now()),
               expiresAt: new Date(parsed.expiresAt || Date.now() + 3600000),
               participants: new Map(parsed.participants || []),
               spectators: new Set(parsed.spectators || []),
             };
-            this.rooms.set(roomId, room);
+            this.rooms.set(code, room);
           }
         }
       } catch (err: any) {
-        this.logger.warn(`Could not hydrate room ${roomId} from Redis: ${err.message}`);
+        this.logger.warn(`Could not hydrate room ${code} from Redis: ${err.message}`);
       }
     }
+
+    if (!room && this.contestRoomModel?.findOne) {
+      try {
+        const doc = await this.contestRoomModel.findOne({ roomId: code }).lean();
+        if (doc) {
+          room = this.hydrateRoomFromDoc(doc);
+          this.rooms.set(room.roomId, room);
+          await this.syncRoomToRedis(room);
+        }
+      } catch (err: any) {
+        this.logger.warn(`Could not hydrate room ${code} from MongoDB: ${err.message}`);
+      }
+    }
+
     return room;
   }
 
-  async getPublicRooms(): Promise<any[]> {
-    const list: any[] = [];
-    if (this.redisService?.smembers) {
+  /**
+   * Privacy-enforced room list: returns ONLY rooms created by this user
+   * or the single room the user is currently joined in. Never exposes global/other running rooms.
+   */
+  async getMyRooms(userId: string): Promise<any[]> {
+    if (!userId) return [];
+
+    if (this.contestRoomModel?.find) {
       try {
-        const activeIds = await this.redisService.smembers('keyrush:active_rooms');
-        if (Array.isArray(activeIds)) {
-          for (const id of activeIds) {
-            await this.getRoomOrHydrate(id);
+        const docs = await this.contestRoomModel
+          .find({
+            $or: [{ creatorUserId: userId }, { participantIds: userId }],
+          })
+          .sort({ createdAt: -1 })
+          .lean();
+        for (const doc of docs) {
+          if (!this.rooms.has(doc.roomId)) {
+            this.rooms.set(doc.roomId, this.hydrateRoomFromDoc(doc));
           }
         }
-      } catch (e) {}
+      } catch (err: any) {
+        this.logger.warn(`Failed to query user rooms from MongoDB: ${err.message}`);
+      }
     }
 
+    const list: any[] = [];
     for (const [_, room] of this.rooms.entries()) {
-      if (!room.isPrivate && room.state !== RoomState.CANCELLED && room.state !== RoomState.EXPIRED) {
-        list.push({
-          roomId: room.roomId,
-          name: room.name,
-          hostUserId: room.hostUserId,
-          playerCount: room.participants.size,
-          minPlayers: room.minPlayers,
-          maxPlayers: room.maxPlayers,
-          state: room.state,
-          language: room.language || (room.passage.title.includes('বাঙলা') ? 'BN' : 'EN'),
-          difficulty: room.difficulty || 'MEDIUM',
-          wordCount: room.wordCount || room.passage.wordCount,
-          trackTheme: room.trackTheme || 'neon_city',
-          spectatorCount: room.spectators.size,
-        });
-      }
+      if (room.state === RoomState.CANCELLED || room.state === RoomState.EXPIRED) continue;
+      const isCreator = (room.creatorUserId || room.hostUserId) === userId;
+      const isJoined = room.participants.has(userId);
+      if (!isCreator && !isJoined) continue;
+
+      list.push({
+        roomId: room.roomId,
+        name: room.name,
+        creatorUserId: room.creatorUserId || room.hostUserId,
+        hostUserId: room.hostUserId,
+        isCreator,
+        isJoined,
+        canDelete: isCreator,
+        isPrivate: room.isPrivate,
+        playerCount: room.participants.size,
+        minPlayers: room.minPlayers,
+        maxPlayers: room.maxPlayers,
+        state: room.state,
+        language: room.language || (room.passage?.title?.includes('বাঙলা') ? 'BN' : 'EN'),
+        difficulty: room.difficulty || 'MEDIUM',
+        wordCount: room.wordCount || room.passage?.wordCount || 50,
+        trackTheme: room.trackTheme || 'mountain_peak',
+        spectatorCount: room.spectators.size,
+      });
     }
     return list;
   }
@@ -529,13 +716,52 @@ export class RoomManager {
       throw new BadRequestException('Cannot join: Race is already in progress or has concluded.');
     }
 
-    // Multi-room check
-    const activeRoomId = (this.redisService?.get ? await this.redisService.get(`keyrush:lock:user:${user.userId}`) : null) || this.userActiveRoom.get(user.userId);
+    // Strict Single-Room Membership Rule: A player can only be joined in ONE room at any time.
+    // Must leave the current room before joining another room.
+    let activeRoomId =
+      (this.redisService?.get ? await this.redisService.get(`keyrush:lock:user:${user.userId}`) : null) ||
+      this.userActiveRoom.get(user.userId);
+
+    if (!activeRoomId) {
+      for (const [candidateId, candidateRoom] of this.rooms.entries()) {
+        if (
+          candidateId !== room.roomId &&
+          candidateRoom.state !== RoomState.CANCELLED &&
+          candidateRoom.state !== RoomState.EXPIRED &&
+          candidateRoom.participants.has(user.userId)
+        ) {
+          activeRoomId = candidateId;
+          break;
+        }
+      }
+    }
+
+    if (!activeRoomId && this.contestRoomModel?.findOne) {
+      try {
+        const persistedOther = await this.contestRoomModel
+          .findOne({ participantIds: user.userId, roomId: { $ne: room.roomId } })
+          .lean();
+        if (persistedOther) {
+          activeRoomId = persistedOther.roomId;
+        }
+      } catch {}
+    }
+
     if (activeRoomId && activeRoomId !== room.roomId) {
       const activeRoom = await this.getRoomOrHydrate(activeRoomId);
-      const existingPart = activeRoom?.participants.get(user.userId);
-      if (activeRoom && (activeRoom.state === RoomState.IN_PROGRESS || activeRoom.state === RoomState.COUNTDOWN) && !existingPart?.exitedRace) {
-        throw new BadRequestException('Player is already in an active race in another room.');
+      if (
+        activeRoom &&
+        activeRoom.state !== RoomState.CANCELLED &&
+        activeRoom.state !== RoomState.EXPIRED &&
+        activeRoom.participants.has(user.userId)
+      ) {
+        throw new BadRequestException(
+          `You are already in room ${activeRoom.roomId} ("${activeRoom.name}"). Please leave that room before joining another room.`,
+        );
+      } else {
+        // Stale lock cleanup if other room was deleted or user already left
+        this.userActiveRoom.delete(user.userId);
+        await this.redisService.del(`keyrush:lock:user:${user.userId}`).catch(() => {});
       }
     }
 
@@ -599,8 +825,9 @@ export class RoomManager {
       this.userActiveRoom.set(user.userId, room.roomId);
       this.updatePlayerPresence(user.userId, 'IN_LOBBY', room.roomId);
 
-      // Redis active player lock (10 minutes TTL)
-      await this.redisService.set(`keyrush:lock:user:${user.userId}`, room.roomId, 600);
+      // Redis active player lock (4 hours TTL matching contest session lifetime)
+      await this.redisService.set(`keyrush:lock:user:${user.userId}`, room.roomId, 14400);
+      await this.persistRoomToMongo(room);
       await this.syncRoomToRedis(room);
 
       return { room, participant };
@@ -739,6 +966,7 @@ export class RoomManager {
         name: room.name,
         isPrivate: room.isPrivate,
         passcode: room.passcode,
+        creatorUserId: room.creatorUserId || room.hostUserId,
         hostUserId: room.hostUserId,
         minPlayers: room.minPlayers,
         maxPlayers: room.maxPlayers,
@@ -801,6 +1029,7 @@ export class RoomManager {
       room.countdownSeconds = 5;
     }
 
+    this.persistRoomToMongo(room).catch(() => {});
     this.syncRoomToRedis(room).catch(() => {});
     return { room, remainingCount: room.participants.size };
   }
@@ -1062,14 +1291,8 @@ export class RoomManager {
         replaySnapshots: room.replaySnapshots,
       });
 
-      // Release player locks and active room index
-      if (this.redisService?.srem) {
-        this.redisService.srem('keyrush:active_rooms', room.roomId).catch(() => {});
-      }
-      for (const p of participants) {
-        this.userActiveRoom.delete(p.userId);
-        this.redisService.del(`keyrush:lock:user:${p.userId}`).catch(() => { });
-      }
+      // Persist updated room state after race finishes while keeping participants locked to this room until they leave
+      this.persistRoomToMongo(room).catch(() => {});
     } catch (err: any) {
       this.logger.error(`Error saving finished race ${room.roomId}: ${err.message}`);
     }

@@ -26,7 +26,6 @@ import {
 
 export default function HomePage() {
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
-  const [publicRooms, setPublicRooms] = useState<any[]>([]);
 
   // Hero interactive 3D demonstration racers
   const [heroRacers, setHeroRacers] = useState<RacerVisualState[]>([
@@ -89,9 +88,8 @@ export default function HomePage() {
       );
     }, 100);
 
-    // Fetch live datasets
+    // Fetch live leaderboard telemetry
     api.getGlobalLeaderboard(5).then((data) => setLeaderboard(data || [])).catch(() => {});
-    api.getPublicRooms().then((data) => setPublicRooms((data || []).slice(0, 3))).catch(() => {});
 
     return () => clearInterval(interval);
   }, []);
@@ -267,13 +265,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 4. LIVE MULTIPLAYER CONTEST ROOMS SHOWCASE */}
+      {/* 4. PRIVATE MULTIPLAYER CONTEST ROOMS CALLOUT */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-4 gap-2">
           <div>
-            <h2 className="font-display text-2xl font-bold text-text">Multiplayer Contest Rooms</h2>
+            <h2 className="font-display text-2xl font-bold text-text">Private Multiplayer Contests (3–7 Players)</h2>
             <p className="text-xs text-text-muted">
-              Create simultaneous 3 to 7 player rooms, invite online players by username, or join instantly via Room Code.
+              Running rooms stay hidden for security. Create your own contest room (up to 2 every 15h), invite friends by username, or join directly using a Room Code.
             </p>
           </div>
           <Link
@@ -285,43 +283,42 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {publicRooms.length > 0 ? (
-            publicRooms.map((room) => (
-              <div key={room.roomId} className="glass-panel action-card action-stripe-top rounded-2xl p-6 flex flex-col justify-between bg-surface space-y-4">
-                <div>
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="rounded-md bg-accent/10 px-2 py-0.5 text-accent border border-accent/20">
-                      {room.roomId}
-                    </span>
-                    <span className="text-text-muted">
-                      {room.playerCount || 0} / {room.maxPlayers || 7} Racers
-                    </span>
-                  </div>
-                  <h3 className="mt-3 font-display text-lg font-bold text-text">{room.name}</h3>
-                  <p className="mt-2 text-xs text-text-muted">
-                    {room.language || 'EN'} • {room.wordCount || 50} Words • Min 3 Players
-                  </p>
-                </div>
-
-                <div className="border-t border-white/5 pt-4 flex items-center justify-between">
-                  <span className="text-[10px] font-mono text-emerald-400 uppercase font-bold">
-                    ● {room.state || 'WAITING'}
-                  </span>
-                  <Link
-                    href={`/multiplayer?join=${encodeURIComponent(room.roomId)}`}
-                    className="rounded-lg bg-primary/20 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
-                  >
-                    Enter Room
-                  </Link>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="col-span-3 rounded-2xl border border-dashed border-white/10 p-8 text-center text-text-muted text-xs">
-              Create or join a 3–7 player multiplayer room in the lobby!
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="glass-panel action-card action-stripe-top rounded-2xl p-6 bg-surface space-y-3 border border-primary/25">
+            <div className="flex items-center space-x-2 text-primary font-mono text-xs font-bold uppercase">
+              <Zap className="h-4 w-4" />
+              <span>Create & Host Contest</span>
             </div>
-          )}
+            <h3 className="font-display text-lg font-bold text-text">Host 3–7 Player Contests</h3>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Configure track environment, language (EN/BN), and custom text. Up to 2 rooms every 15 hours per account with creator-only permanent delete control.
+            </p>
+            <Link
+              href="/multiplayer"
+              className="inline-flex items-center space-x-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover transition"
+            >
+              <span>Create Contest Room</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="glass-panel action-card action-stripe-top rounded-2xl p-6 bg-surface space-y-3 border border-accent/25">
+            <div className="flex items-center space-x-2 text-accent font-mono text-xs font-bold uppercase">
+              <Lock className="h-4 w-4" />
+              <span>Direct Room Code Access</span>
+            </div>
+            <h3 className="font-display text-lg font-bold text-text">Join Securely via Room Code</h3>
+            <p className="text-xs text-text-muted leading-relaxed">
+              Active contests are strictly private—paste an invited Room Code on the Multiplayer page to enter a lobby (1 active room per player ID).
+            </p>
+            <Link
+              href="/multiplayer"
+              className="inline-flex items-center space-x-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-black text-black hover:opacity-90 transition"
+            >
+              <span>Join by Room Code</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
       </section>
 

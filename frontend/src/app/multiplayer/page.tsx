@@ -31,6 +31,9 @@ import {
   FileText,
   Compass,
   Share2,
+  Trash2,
+  Clock,
+  Shield,
 } from 'lucide-react';
 
 const VEHICLE_CLASSES = [
@@ -48,6 +51,15 @@ function MultiplayerContent() {
 
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
   const [rooms, setRooms] = useState<any[]>([]);
+  const [roomQuota, setRoomQuota] = useState<{
+    maxRooms: number;
+    usedInWindow: number;
+    remaining: number;
+    windowHours: number;
+    nextAvailableAt: string | null;
+  }>({ maxRooms: 2, usedInWindow: 0, remaining: 2, windowHours: 15, nextAvailableAt: null });
+  const [deletingRoomId, setDeletingRoomId] = useState<string | null>(null);
+  const [leavingRoomId, setLeavingRoomId] = useState<string | null>(null);
   const [activeRoom, setActiveRoom] = useState<any | null>(null);
   const [phase, setPhase] = useState<'BROWSER' | 'LOBBY' | 'COUNTDOWN' | 'ARENA'>('BROWSER');
   const [isReady, setIsReady] = useState(false);
@@ -111,7 +123,6 @@ function MultiplayerContent() {
     const user = getCurrentUser();
     setCurrentUser(user);
     currentUserRef.current = user;
-    loadRooms();
 
     let cancelled = false;
 
@@ -129,6 +140,8 @@ function MultiplayerContent() {
           return;
         }
       }
+
+      loadRooms();
 
       api
         .getMyGarage()
@@ -175,6 +188,7 @@ function MultiplayerContent() {
       socket.off('race:playerExitedToLobby');
       socket.off('players:searchResults');
       socket.off('room:inviteSent');
+      socket.off('room:deleted');
       socket.off('race:left');
       socket.off('race:error');
     };
@@ -224,6 +238,7 @@ function MultiplayerContent() {
     socket.off('race:playerExitedToLobby');
     socket.off('players:searchResults');
     socket.off('room:inviteSent');
+    socket.off('room:deleted');
     socket.off('race:left');
     socket.off('race:error');
 
@@ -393,6 +408,15 @@ function MultiplayerContent() {
       loadRooms();
     });
 
+    socket.on('room:deleted', (data: any) => {
+      setActiveRoom(null);
+      setRaceStarted(false);
+      setCountdown(null);
+      setPhase('BROWSER');
+      setErrorMsg(data?.message || 'This room was permanently deleted by its creator.');
+      loadRooms();
+    });
+
     socket.on('race:error', async (err: any) => {
       setSavingSettings(false);
       if (err?.code === 'AUTH_FAILED' || err?.code === 'INVALID_TOKEN') {
@@ -419,10 +443,72 @@ function MultiplayerContent() {
 
   const loadRooms = async () => {
     try {
-      const data = await api.getPublicRooms();
+      const [data, quota] = await Promise.all([
+        api.getMyRooms(),
+        api.getRoomQuota().catch(() => null),
+      ]);
       setRooms(data || []);
+      if (quota) setRoomQuota(quota);
     } catch {
       // ignore
+    }
+  };
+
+  const formatWaitTime = (iso: string | null) => {
+    if (!iso) return '';
+    const diff = Math.max(0, new Date(iso).getTime() - Date.now());
+    const h = Math.floor(diff / (60 * 60 * 1000));
+    const m = Math.max(1, Math.ceil((diff % (60 * 60 * 1000)) / (60 * 1000)));
+    return `${h}h ${m}m`;
+  };
+
+  const handleDeleteRoom = async (roomId: string) => {
+    if (typeof window !== 'undefined') {
+      const confirmed = window.confirm(`Permanently delete room ${roomId} from database? All active participants will be removed.`);
+      if (!confirmed) return;
+    }
+    setDeletingRoomId(roomId);
+    setErrorMsg(null);
+    try {
+      await api.deleteRoom(roomId);
+      if (activeRoom?.roomId === roomId) {
+        setActiveRoom(null);
+        setRaceStarted(false);
+        setCountdown(null);
+        setPhase('BROWSER');
+      }
+      setStatusNotice(`Room ${roomId} permanently deleted.`);
+      setTimeout(() => setStatusNotice(null), 3000);
+      await loadRooms();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not delete room');
+    } finally {
+      setDeletingRoomId(null);
+    }
+  };
+
+  const handleLeaveRoomById = async (roomId: string) => {
+    setLeavingRoomId(roomId);
+    setErrorMsg(null);
+    try {
+      const socket = getRacingSocket();
+      if (socket.connected) {
+        socket.emit('race:leave', { roomId });
+      }
+      await api.leaveRoomHttp(roomId);
+      if (activeRoom?.roomId === roomId) {
+        setActiveRoom(null);
+        setRaceStarted(false);
+        setCountdown(null);
+        setPhase('BROWSER');
+      }
+      setStatusNotice(`Left room ${roomId}. You can now join another room.`);
+      setTimeout(() => setStatusNotice(null), 3000);
+      await loadRooms();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Could not leave room');
+    } finally {
+      setLeavingRoomId(null);
     }
   };
 
@@ -461,13 +547,21 @@ function MultiplayerContent() {
         isPrivate: newRoomPrivate,
         customPassageContent: useCreateCustomText ? newRoomCustomText : undefined,
       });
+      if (res.quota) setRoomQuota(res.quota);
       setShowCreateModal(false);
       setNewRoomCustomText('');
       setUseCreateCustomText(false);
-      joinRoom(res.roomId);
-      loadRooms();
+      const alreadyJoinedOther = rooms.some((r) => r.isJoined && r.roomId !== res.roomId);
+      await loadRooms();
+      if (alreadyJoinedOther) {
+        setStatusNotice(`Room ${res.roomId} created! Leave your currently joined room before entering ${res.roomId}.`);
+      } else {
+        joinRoom(res.roomId);
+      }
     } catch (err: any) {
+      setShowCreateModal(false);
       setErrorMsg(err.message || 'Could not create contest room');
+      loadRooms();
     }
   };
 
@@ -649,7 +743,8 @@ function MultiplayerContent() {
   // ORGANIZED ROOM LOBBY VIEW (PRE-GAME DETAILS, INVITES, ROOM CODE & READY CHECK)
   // ===========================================================================
   if (activeRoom && phase === 'LOBBY') {
-    const isHost = activeRoom.hostUserId === currentUser.id;
+    const isCreator = (activeRoom.creatorUserId || activeRoom.hostUserId) === currentUser.id;
+    const isHost = activeRoom.hostUserId === currentUser.id || isCreator;
     const minNeeded = activeRoom.minPlayers || 3;
     const maxSeats = activeRoom.maxPlayers || 7;
     const participants = activeRoom.participants || [];
@@ -745,6 +840,18 @@ function MultiplayerContent() {
               >
                 Leave Room
               </button>
+
+              {isCreator && (
+                <button
+                  onClick={() => handleDeleteRoom(activeRoom.roomId)}
+                  disabled={deletingRoomId === activeRoom.roomId}
+                  className="inline-flex items-center space-x-1.5 rounded-xl border border-danger/40 bg-danger px-4 py-3 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50 transition"
+                  title="Permanently delete this room from database"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingRoomId === activeRoom.roomId ? 'Deleting...' : 'Delete Room'}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1197,35 +1304,93 @@ function MultiplayerContent() {
   }
 
   // ===========================================================================
-  // ROOM BROWSER & JOIN BY CODE VIEW
+  // PRIVATE MULTIPLAYER HUB: CREATE ROOM (2/15H) + DIRECT JOIN BY CODE
   // ===========================================================================
+  const activeJoinedRoom = rooms.find((r) => r.isJoined);
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-white/10 pb-5">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-black text-text flex items-center space-x-2.5">
-            <span>Multiplayer Contest Rooms</span>
+          <h1 className="font-display text-2xl sm:text-3xl font-black text-text flex flex-wrap items-center gap-2.5">
+            <span>Multiplayer Contest Hub</span>
             <span className="rounded-full bg-accent/15 border border-accent/30 px-3 py-0.5 font-mono text-xs text-accent font-bold">
               3–7 Players
             </span>
+            <span className="inline-flex items-center space-x-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-3 py-0.5 font-mono text-[11px] text-emerald-400 font-bold">
+              <Shield className="h-3 w-3" />
+              <span>Private Access Only</span>
+            </span>
           </h1>
           <p className="text-xs text-text-muted mt-1">
-            Create simultaneous contest rooms (min 3, max 7 players), invite online friends, or paste a Room Code to join.
+            Running contests stay private. Create up to 2 rooms every 15 hours or paste a Room Code to join directly (1 active room per player).
           </p>
         </div>
 
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center justify-center space-x-2 rounded-xl bg-gradient-to-r from-primary to-accent px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Create Contest Room (3–7 Players)</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex items-center space-x-2 rounded-xl border border-white/10 bg-surface-dark px-3.5 py-2 text-xs font-mono">
+            <Clock className="h-3.5 w-3.5 text-accent" />
+            <span className="text-text-muted">
+              15h Quota:{' '}
+              <strong className={roomQuota.remaining > 0 ? 'text-emerald-400' : 'text-amber-400'}>
+                {roomQuota.remaining} / {roomQuota.maxRooms} left
+              </strong>
+            </span>
+            {roomQuota.remaining === 0 && roomQuota.nextAvailableAt && (
+              <span className="text-amber-400">({formatWaitTime(roomQuota.nextAvailableAt)})</span>
+            )}
+          </div>
+
+          <button
+            onClick={() => setShowCreateModal(true)}
+            disabled={roomQuota.remaining <= 0}
+            className="flex items-center justify-center space-x-2 rounded-xl bg-gradient-to-r from-primary to-accent px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-primary/25 hover:opacity-90 disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            <span>
+              {roomQuota.remaining > 0
+                ? 'Create Contest Room (3–7 Players)'
+                : `Wait ${formatWaitTime(roomQuota.nextAvailableAt)} for Next Room`}
+            </span>
+          </button>
+        </div>
       </div>
 
       {errorMsg && (
         <div className="rounded-xl border border-danger/40 bg-danger/10 p-4 text-xs font-semibold text-danger">
           {errorMsg}
+        </div>
+      )}
+      {statusNotice && (
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-300">
+          {statusNotice}
+        </div>
+      )}
+
+      {activeJoinedRoom && (
+        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+          <div>
+            <span className="font-mono font-bold text-amber-300 uppercase">
+              Active Room Lock: {activeJoinedRoom.roomId} ({activeJoinedRoom.name})
+            </span>
+            <p className="text-text-muted mt-0.5">
+              One player ID can only stay in 1 room at a time. Rejoin or leave this room before entering another room.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => joinRoom(activeJoinedRoom.roomId)}
+              className="rounded-xl bg-primary px-4 py-2 font-bold text-white hover:bg-primary-hover"
+            >
+              Rejoin Room
+            </button>
+            <button
+              onClick={() => handleLeaveRoomById(activeJoinedRoom.roomId)}
+              disabled={leavingRoomId === activeJoinedRoom.roomId}
+              className="rounded-xl border border-danger/40 bg-danger/15 px-4 py-2 font-bold text-danger hover:bg-danger/25"
+            >
+              {leavingRoomId === activeJoinedRoom.roomId ? 'Leaving...' : 'Leave Room'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -1255,47 +1420,91 @@ function MultiplayerContent() {
         </button>
       </form>
 
-      {/* Active Public Contest Rooms Grid */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {rooms.length > 0 ? (
-          rooms.map((room) => (
-            <div key={room.roomId} className="glass-panel action-card action-stripe-top rounded-2xl p-6 flex flex-col justify-between border border-white/10">
-              <div>
-                <div className="flex items-center justify-between text-xs font-mono text-accent">
-                  <span className="rounded-md bg-accent/10 border border-accent/20 px-2.5 py-0.5 font-bold">
-                    {room.roomId}
-                  </span>
-                  <span className="text-text-muted">
-                    {room.playerCount} / {room.maxPlayers} Players
-                  </span>
-                </div>
-                <h3 className="mt-3 font-display text-lg font-bold text-text">{room.name}</h3>
-                <div className="mt-2 text-xs text-text-muted space-y-1">
-                  <div>
-                    Language: <strong className="text-text">{room.language}</strong> •{' '}
-                    <strong className="text-text">{room.wordCount || 50} words</strong>
+      {/* My Created Rooms & Active Session Only (Zero Public/Other Room Exposure) */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base font-bold text-text">Your Rooms & Active Session</h2>
+          <span className="text-[11px] font-mono text-text-muted">
+            Other players&apos; running rooms are never listed
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {rooms.length > 0 ? (
+            rooms.map((room) => (
+              <div key={room.roomId} className="glass-panel action-card action-stripe-top rounded-2xl p-6 flex flex-col justify-between border border-white/10">
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-xs font-mono text-accent">
+                    <span className="rounded-md bg-accent/10 border border-accent/20 px-2.5 py-0.5 font-bold">
+                      {room.roomId}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {room.isCreator && (
+                        <span className="rounded bg-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary">
+                          CREATOR
+                        </span>
+                      )}
+                      {room.isJoined && (
+                        <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                          JOINED
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div>Capacity: Min 3 – Max {room.maxPlayers} Players</div>
+                  <h3 className="mt-3 font-display text-lg font-bold text-text">{room.name}</h3>
+                  <div className="mt-2 text-xs text-text-muted space-y-1">
+                    <div>
+                      Players: <strong className="text-text">{room.playerCount} / {room.maxPlayers}</strong> •{' '}
+                      <strong className="text-text">{room.language}</strong> ({room.wordCount || 50} words)
+                    </div>
+                    <div>Status: <strong className="font-mono text-emerald-400">{room.state}</strong></div>
+                  </div>
+                </div>
+
+                <div className="mt-6 border-t border-white/5 pt-4 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    onClick={() => joinRoom(room.roomId)}
+                    disabled={(!room.isJoined && (room.playerCount >= room.maxPlayers || room.state === 'IN_PROGRESS'))}
+                    className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-40 transition-all"
+                  >
+                    {room.isJoined ? 'Enter Lobby' : room.playerCount >= room.maxPlayers ? 'Room Full' : 'Enter Room'}
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    {room.isJoined && (
+                      <button
+                        onClick={() => handleLeaveRoomById(room.roomId)}
+                        disabled={leavingRoomId === room.roomId}
+                        className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/20 transition"
+                      >
+                        {leavingRoomId === room.roomId ? 'Leaving...' : 'Leave'}
+                      </button>
+                    )}
+
+                    {room.canDelete && (
+                      <button
+                        onClick={() => handleDeleteRoom(room.roomId)}
+                        disabled={deletingRoomId === room.roomId}
+                        className="inline-flex items-center space-x-1 rounded-xl border border-danger/35 bg-danger/15 px-3 py-2 text-xs font-bold text-danger hover:bg-danger hover:text-white transition"
+                        title="Permanently delete this room from database"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>{deletingRoomId === room.roomId ? '...' : 'Delete'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
-
-              <div className="mt-6 border-t border-white/5 pt-4 flex items-center justify-between">
-                <span className="text-[10px] font-mono text-emerald-400">STATUS: {room.state}</span>
-                <button
-                  onClick={() => joinRoom(room.roomId)}
-                  disabled={room.playerCount >= room.maxPlayers || room.state === 'IN_PROGRESS'}
-                  className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-hover disabled:opacity-40 transition-all"
-                >
-                  {room.playerCount >= room.maxPlayers ? 'Room Full' : room.state === 'IN_PROGRESS' ? 'Racing...' : 'Enter Room'}
-                </button>
+            ))
+          ) : (
+            <div className="col-span-full rounded-2xl border border-dashed border-white/10 p-10 text-center text-text-muted space-y-1.5">
+              <div className="font-semibold text-sm text-text">No Created or Active Rooms</div>
+              <div className="text-xs">
+                Click &ldquo;Create Contest Room (3–7 Players)&rdquo; (max 2 every 15 hours) or paste a Room Code above to join directly.
               </div>
             </div>
-          ))
-        ) : (
-          <div className="col-span-full rounded-2xl border border-dashed border-white/10 p-12 text-center text-text-muted">
-            No active rooms yet. Click "Create Contest Room (3–7 Players)" to start a contest!
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* CREATE CONTEST ROOM MODAL (ORGANIZED PRE-GAME DETAILS SETUP) */}

@@ -182,16 +182,22 @@ export class MultiplayerGateway implements OnGatewayConnection, OnGatewayDisconn
 
   // Send real-time room invite to an online player
   @SubscribeMessage('room:invite')
-  handleInvitePlayer(
+  async handleInvitePlayer(
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { roomId: string; targetUserId: string },
   ) {
     const user = client.data.user;
     if (!user) return;
 
-    const room = this.roomManager.getRoom(data.roomId);
+    const room = await this.roomManager.getRoomOrHydrate(this.roomManager.normalizeRoomCode(data.roomId));
     if (!room) {
       return client.emit('race:error', { code: 'ROOM_NOT_FOUND', message: 'Contest room not found.' });
+    }
+
+    const isAllowedToInvite =
+      (room.creatorUserId || room.hostUserId) === user.userId || room.participants.has(user.userId);
+    if (!isAllowedToInvite) {
+      return client.emit('race:error', { code: 'FORBIDDEN', message: 'You are not a member of this contest room.' });
     }
 
     const invitePayload = {
@@ -246,6 +252,7 @@ export class MultiplayerGateway implements OnGatewayConnection, OnGatewayDisconn
     return {
       roomId: room.roomId,
       name: room.name,
+      creatorUserId: room.creatorUserId || room.hostUserId,
       hostUserId: room.hostUserId,
       minPlayers: room.minPlayers,
       maxPlayers: room.maxPlayers,
@@ -627,6 +634,49 @@ export class MultiplayerGateway implements OnGatewayConnection, OnGatewayDisconn
     }
   }
 
+  notifyRoomDeleted(roomId: string, participantUserIds: string[] = []) {
+    const timer = this.countdownTimers.get(roomId);
+    if (timer) {
+      clearInterval(timer);
+      this.countdownTimers.delete(roomId);
+    }
+    const payload = { roomId, message: 'This room was permanently deleted by its creator.' };
+    this.server.to(roomId).emit('room:deleted', payload);
+    for (const uid of participantUserIds) {
+      this.server.to(`user:${uid}`).emit('room:deleted', payload);
+    }
+    if (typeof (this.server as any).in === 'function') {
+      try {
+        (this.server as any).in(roomId).socketsLeave(roomId);
+      } catch {}
+    }
+  }
+
+  notifyPlayerLeft(roomId: string, userId: string, username: string, remainingCount: number) {
+    this.server.to(roomId).emit('race:playerLeft', {
+      userId,
+      username,
+      remainingCount,
+    });
+  }
+
+  @SubscribeMessage('room:delete')
+  async handleDeleteRoom(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { roomId: string },
+  ) {
+    const user = client.data.user;
+    if (!user) return;
+
+    try {
+      const res = await this.roomManager.deleteRoom(data.roomId, user.userId);
+      client.data.currentRoomId = null;
+      this.notifyRoomDeleted(res.roomId, res.participantUserIds);
+    } catch (err: any) {
+      client.emit('race:error', { code: 'DELETE_FAILED', message: err.message });
+    }
+  }
+
   @SubscribeMessage('race:leave')
   handleLeaveRoom(
     @ConnectedSocket() client: Socket,
@@ -636,17 +686,17 @@ export class MultiplayerGateway implements OnGatewayConnection, OnGatewayDisconn
     if (!user) return;
 
     try {
-      const { remainingCount } = this.roomManager.leaveRoom(data.roomId, user.userId);
-      client.leave(data.roomId);
+      const { room, remainingCount } = this.roomManager.leaveRoom(data.roomId, user.userId);
+      client.leave(room.roomId);
       client.data.currentRoomId = null;
 
-      this.server.to(data.roomId).emit('race:playerLeft', {
+      this.server.to(room.roomId).emit('race:playerLeft', {
         userId: user.userId,
         username: user.username,
         remainingCount,
       });
 
-      client.emit('race:left', { roomId: data.roomId });
+      client.emit('race:left', { roomId: room.roomId });
     } catch (err: any) {
       client.emit('race:error', { code: 'LEAVE_FAILED', message: err.message });
     }

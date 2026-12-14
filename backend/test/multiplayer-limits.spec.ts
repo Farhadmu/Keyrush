@@ -163,4 +163,93 @@ describe('Absolute Game Rule 3.1: Multiplayer Contest Room Limits (3-7 Players)'
     expect(room.participants.size).toBe(1);
     expect(participant.socketId).toBe('socket_reconnected');
   });
+
+  it('PRIVACY: Outsider cannot list other users created or running rooms; creator and joined participant see only their own', async () => {
+    const creator = createMockPlayer('user_a', 'CreatorA');
+    const joiner = createMockPlayer('user_b', 'JoinerB');
+    const outsider = createMockPlayer('user_c', 'OutsiderC');
+
+    const room = await roomManager.createRoom(creator, { name: 'Secret Contest', maxPlayers: 5 });
+    await roomManager.joinRoom(room.roomId, joiner, 'sock_b');
+
+    const outsiderList = await roomManager.getMyRooms(outsider.userId);
+    expect(outsiderList).toHaveLength(0);
+
+    const creatorList = await roomManager.getMyRooms(creator.userId);
+    expect(creatorList).toHaveLength(1);
+    expect(creatorList[0].canDelete).toBe(true);
+
+    const joinerList = await roomManager.getMyRooms(joiner.userId);
+    expect(joinerList).toHaveLength(1);
+    expect(joinerList[0].canDelete).toBe(false);
+    expect(joinerList[0].isJoined).toBe(true);
+  });
+
+  it('QUOTA: User can create at most 2 rooms per 15 hours (even if deleting one); 3rd creation is rejected', async () => {
+    const user = createMockPlayer('quota_user', 'QuotaHost');
+    const r1 = await roomManager.createRoom(user, { name: 'Contest 1' });
+    const r2 = await roomManager.createRoom(user, { name: 'Contest 2' });
+
+    const quotaAfter2 = await roomManager.getRoomCreationQuota(user.userId);
+    expect(quotaAfter2.remaining).toBe(0);
+    expect(quotaAfter2.usedInWindow).toBe(2);
+
+    // Deleting r1 removes room but does not reset the 15-hour quota
+    await roomManager.deleteRoom(r1.roomId, user.userId);
+
+    await expect(
+      roomManager.createRoom(user, { name: 'Contest 3' }),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(roomManager.getRoom(r2.roomId)).toBeDefined();
+  });
+
+  it('SECURITY: Only creator can permanently delete room from DB, Redis, and memory', async () => {
+    const deleteOneMock = jest.fn().mockResolvedValue({ deletedCount: 1 });
+    const contestRoomMock: any = {
+      findOneAndUpdate: jest.fn().mockResolvedValue({}),
+      deleteOne: deleteOneMock,
+      findOne: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue(null) }),
+      find: jest.fn().mockReturnValue({ sort: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }) }),
+      exists: jest.fn().mockResolvedValue(null),
+    };
+    const dbBackedManager = new RoomManager(typingService, racingService, redisService, aiService, contestRoomMock);
+
+    const creator = createMockPlayer('host_del', 'Creator');
+    const intruder = createMockPlayer('other_user', 'Intruder');
+    const room = await dbBackedManager.createRoom(creator, { name: 'Owned Room' });
+
+    await expect(
+      dbBackedManager.deleteRoom(room.roomId, intruder.userId),
+    ).rejects.toThrow(ForbiddenException);
+    expect(deleteOneMock).not.toHaveBeenCalled();
+
+    const result = await dbBackedManager.deleteRoom(room.roomId, creator.userId);
+    expect(result.deleted).toBe(true);
+    expect(deleteOneMock).toHaveBeenCalledWith({ roomId: room.roomId });
+    expect(redisService.del).toHaveBeenCalledWith(`keyrush:room:${room.roomId}`);
+    expect(redisService.srem).toHaveBeenCalledWith('keyrush:active_rooms', room.roomId);
+    expect(dbBackedManager.getRoom(room.roomId)).toBeUndefined();
+  });
+
+  it('SINGLE-ROOM LOCK: Player joined in one room cannot join another until explicitly leaving', async () => {
+    const host1 = createMockPlayer('h1', 'Host1');
+    const host2 = createMockPlayer('h2', 'Host2');
+    const player = createMockPlayer('solo_id', 'SoloPlayer');
+
+    const room1 = await roomManager.createRoom(host1, { name: 'Room One' });
+    const room2 = await roomManager.createRoom(host2, { name: 'Room Two' });
+
+    await roomManager.joinRoom(room1.roomId, player, 'sock_1');
+
+    // Even in WAITING state, joining a 2nd room must be blocked
+    await expect(
+      roomManager.joinRoom(room2.roomId, player, 'sock_2'),
+    ).rejects.toThrow(BadRequestException);
+
+    // Leave room 1 -> now joining room 2 succeeds
+    roomManager.leaveRoom(room1.roomId, player.userId);
+    const { room: joined2 } = await roomManager.joinRoom(room2.roomId, player, 'sock_2');
+    expect(joined2.roomId).toBe(room2.roomId);
+  });
 });
