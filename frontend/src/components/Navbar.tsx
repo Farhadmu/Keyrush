@@ -29,8 +29,6 @@ import {
   Command,
   Sun,
   Moon,
-  Terminal,
-  Cpu,
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -148,21 +146,6 @@ export default function Navbar() {
 
         {/* User Account Controls */}
         <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
-          {/* Engineering Profile Icon Button (/developer) */}
-          <Link
-            href="/developer"
-            title="Software Engineer & Architect Dossier (Game Mode)"
-            aria-label="Open Software Engineer Profile"
-            className={`clip-esports-sm flex items-center space-x-1.5 px-2.5 py-2 border text-xs font-mono font-bold whitespace-nowrap transition-all ${
-              pathname === '/developer'
-                ? 'border-accent bg-accent text-black shadow-md shadow-accent/30'
-                : 'border-accent/35 bg-accent/10 text-accent hover:bg-accent hover:text-black'
-            }`}
-          >
-            <Terminal className="h-3.5 w-3.5 shrink-0" />
-            <span className="hidden sm:inline text-[11px] tracking-wider">DEV</span>
-          </Link>
-
           {/* Quick Search / Command Palette Pill */}
           <button
             onClick={() => setCommandPaletteOpen(true)}
@@ -304,17 +287,6 @@ export default function Navbar() {
               <span>{dashboardLabel}</span>
             </Link>
           )}
-          <Link
-            href="/developer"
-            className={`flex items-center space-x-3 rounded-lg px-3 py-2.5 text-sm font-mono font-bold ${
-              pathname === '/developer'
-                ? 'bg-accent/15 text-accent border border-accent/30'
-                : 'text-accent hover:bg-surface-light'
-            }`}
-          >
-            <Cpu className="h-4 w-4" />
-            <span>Engineer Profile &amp; Game Mode</span>
-          </Link>
         </div>
       )}
 

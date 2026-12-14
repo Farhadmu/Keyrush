@@ -26,6 +26,8 @@ import {
   Compass,
   Zap,
   Bot,
+  Terminal,
+  Cpu,
 } from 'lucide-react';
 
 interface FleetShowcaseCar {
@@ -321,6 +323,64 @@ export default function HomePage() {
             className="lg:col-span-5 flex flex-col justify-between space-y-6"
           >
             <div className="space-y-4">
+              {/* Highlighted Animated Engineer / Architect Dock on Hero Left */}
+              <motion.div
+                initial={{ opacity: 0, x: -18 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.45 }}
+                className="relative group"
+              >
+                {/* Animated luminous aura behind the Engineering dock */}
+                <motion.div
+                  aria-hidden="true"
+                  animate={{ opacity: [0.45, 0.9, 0.45], scale: [1, 1.015, 1] }}
+                  transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                  className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-primary via-accent to-secondary blur-md opacity-70 pointer-events-none"
+                />
+
+                <Link
+                  href="/developer"
+                  className="relative flex items-center justify-between gap-3 rounded-xl border border-accent/60 bg-surface/95 px-3.5 py-2.5 backdrop-blur-xl shadow-lg hover:border-accent transition-all overflow-hidden"
+                >
+                  {/* Sweeping animated highlight shine */}
+                  <motion.span
+                    aria-hidden="true"
+                    animate={{ x: ['-120%', '220%'] }}
+                    transition={{ duration: 3.2, repeat: Infinity, repeatDelay: 1.5, ease: 'easeInOut' }}
+                    className="pointer-events-none absolute inset-y-0 w-24 -skew-x-12 bg-gradient-to-r from-transparent via-accent/25 to-transparent"
+                  />
+
+                  <div className="relative flex items-center space-x-3 min-w-0">
+                    <div className="relative shrink-0">
+                      <img
+                        src="/assets/developer/farhad-1.jpg"
+                        alt="Md. Farhadul Islam"
+                        className="h-10 w-10 rounded-lg object-cover object-top border border-accent/60 shadow"
+                      />
+                      <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded bg-accent text-black shadow">
+                        <Terminal className="h-2.5 w-2.5" />
+                      </span>
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex items-center space-x-1.5 text-[10px] font-mono font-bold text-accent uppercase tracking-widest">
+                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+                        <span>SYSTEM ARCHITECT // ENG + GAME MODE</span>
+                      </div>
+                      <div className="font-display text-xs sm:text-sm font-black text-text truncate group-hover:text-accent transition-colors">
+                        Md. Farhadul Islam &bull; Full-Stack Engineer
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="relative shrink-0 clip-esports-sm flex items-center space-x-1 bg-accent/15 border border-accent/40 px-2.5 py-1.5 text-[10px] font-mono font-black text-accent group-hover:bg-accent group-hover:text-black transition-all">
+                    <Cpu className="h-3.5 w-3.5" />
+                    <span>OPEN</span>
+                    <ArrowUpRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </div>
+                </Link>
+              </motion.div>
+
               <div className="inline-flex items-center space-x-2 clip-esports-sm bg-accent/10 border border-accent/30 px-3 py-1 text-[11px] font-mono font-bold text-accent uppercase tracking-widest">
                 <Crosshair className="h-3.5 w-3.5" />
                 <span>Season 01 // Server-Authoritative 3D Racing</span>
