@@ -1102,7 +1102,7 @@ export class VehicleFactory {
     });
   }
 
-  private static createDefenderHeadlampTexture(): THREE.CanvasTexture | null {
+  private static createDefenderHeadlampTexture(side: 'left' | 'right'): THREE.CanvasTexture | null {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -1110,64 +1110,192 @@ export class VehicleFactory {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
+    // Deep gloss-black square Defender matrix LED housing
     ctx.fillStyle = '#090d12';
     ctx.fillRect(0, 0, 256, 192);
 
-    // Outer glossy bezel
-    ctx.strokeStyle = '#334155';
+    // Subtle recessed titanium inner bezel frame
+    ctx.strokeStyle = '#27303f';
     ctx.lineWidth = 8;
-    ctx.strokeRect(8, 8, 240, 176);
+    ctx.strokeRect(6, 6, 244, 180);
 
-    // Half-circle + split-bar LED Halo DRL
-    ctx.strokeStyle = '#f8fafc';
+    // Top & bottom subtle horizontal silver reflector ribs
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(16, 16, 224, 10);
+    ctx.fillRect(16, 166, 224, 10);
+
+    // Mirror optics per side so outer fender edge ALWAYS holds the dual square LEDs
+    ctx.save();
+    if (side === 'right') {
+      ctx.translate(256, 0);
+      ctx.scale(-1, 1);
+    }
+
+    // Outer edge: twin stacked bright square LED signature cubes
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(22, 46, 26, 30);
+    ctx.fillRect(22, 86, 26, 30);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(26, 126, 18, 12);
+
+    // Inner main circular LED DRL halo (broken slightly toward outer edge)
+    const cx = 148;
+    const cy = 96;
+    ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 14;
+    ctx.lineCap = 'butt';
     ctx.beginPath();
-    ctx.arc(132, 96, 56, -0.65 * Math.PI, 0.65 * Math.PI);
+    ctx.arc(cx, cy, 56, -0.78 * Math.PI, 0.78 * Math.PI);
     ctx.stroke();
 
-    // Inner bright projector lens
-    ctx.fillStyle = '#e0f2fe';
+    // Inner dark glass housing & spherical main projector lens
+    ctx.fillStyle = '#0f172a';
     ctx.beginPath();
-    ctx.arc(132, 96, 26, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 42, 0, Math.PI * 2);
     ctx.fill();
 
-    // Side daytime bars
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(24, 52, 26, 14);
-    ctx.fillRect(24, 126, 26, 14);
+    const projGrad = ctx.createRadialGradient(cx - 8, cy - 8, 4, cx, cy, 28);
+    projGrad.addColorStop(0, '#e0f2fe');
+    projGrad.addColorStop(0.55, '#38bdf8');
+    projGrad.addColorStop(1, '#0c1626');
+    ctx.fillStyle = projGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.anisotropy = 8;
     return tex;
   }
 
-  private static createDefenderHoodGrilleTexture(): THREE.CanvasTexture | null {
+  private static createDefenderHoodScriptTexture(): THREE.CanvasTexture | null {
     if (typeof document === 'undefined') return null;
     const canvas = document.createElement('canvas');
     canvas.width = 512;
-    canvas.height = 128;
+    canvas.height = 64;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    ctx.clearRect(0, 0, 512, 128);
-    ctx.fillStyle = '#f8fafc';
+    ctx.clearRect(0, 0, 512, 64);
+    ctx.font = '900 28px "Arial Black", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Dark charcoal stamped DEFENDER hood lettering with crisp bevel highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillText('D  E  F  E  N  D  E  R', 256, 34);
+    ctx.fillStyle = '#181e26';
+    ctx.fillText('D  E  F  E  N  D  E  R', 256, 32);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  private static createDefenderUpperGrilleTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 80;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    // Deep recessed matte-black upper slotted grille bar
+    ctx.fillStyle = '#090c10';
+    ctx.fillRect(0, 0, 512, 80);
+
+    // Subtle dark satin border rim
+    ctx.strokeStyle = '#1f2937';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 506, 74);
+
+    // Signature row of circular perforated metallic rings (o o o o o o o o o)
+    const count = 13;
+    const startX = 28;
+    const step = 28;
+    for (let i = 0; i < count; i++) {
+      const x = startX + i * step;
+      ctx.fillStyle = '#040608';
+      ctx.beginPath();
+      ctx.arc(x, 40, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // Offset right-side classic green Land Rover oval badge with silver bezel
+    ctx.fillStyle = '#14532d';
+    ctx.beginPath();
+    ctx.ellipse(446, 40, 36, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '700 8px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('LAND ROVER', 446, 40);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  private static createDefenderHoneycombTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 192;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#05070a';
+    ctx.fillRect(0, 0, 512, 192);
+
+    ctx.strokeStyle = '#1e2631';
+    ctx.lineWidth = 3;
+    const spacingX = 22;
+    const spacingY = 16;
+    for (let y = 0; y <= 192 + spacingY; y += spacingY) {
+      const offset = (Math.floor(y / spacingY) % 2) * (spacingX / 2);
+      for (let x = -spacingX; x <= 512 + spacingX; x += spacingX) {
+        ctx.beginPath();
+        ctx.moveTo(x + offset, y - 6);
+        ctx.lineTo(x + offset + 8, y);
+        ctx.lineTo(x + offset, y + 6);
+        ctx.lineTo(x + offset - 8, y);
+        ctx.closePath();
+        ctx.stroke();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  private static createDefenderPlateTexture(): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(3, 3, 250, 58);
+
+    ctx.fillStyle = '#0f172a';
     ctx.font = '900 32px "Arial Black", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('D E F E N D E R', 256, 36);
-
-    // Horizontal single crossbar grille + green oval badge
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(36, 72, 440, 38);
-    ctx.fillStyle = '#94a3b8';
-    ctx.fillRect(46, 80, 420, 22);
-    ctx.fillStyle = '#15803d';
-    ctx.beginPath();
-    ctx.ellipse(396, 91, 26, 11, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.fillText('401 BBS', 128, 34);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.anisotropy = 8;
@@ -1175,9 +1303,10 @@ export class VehicleFactory {
   }
 
   /**
-   * Builds a 1:1 3D Land Rover Defender 90 (Short-Wheelbase 2-Door) matching both uploaded photos:
+   * Builds a 1:1 3D Land Rover Defender 90 (Short-Wheelbase 2-Door):
    * Pangea green body, white contrast roof w/ alpine skylights, floating square C-pillar window plate,
-   * front expedition A-frame bullbar, half-ring projector headlights, side fender gills & exposed rear spare tire.
+   * modern Defender front face w/ hood DEFENDER lettering, perforated upper grille & green oval badge,
+   * circular-halo + outer dual-cube LED headlights, stepped twin-grille central bumper, side fog lamps & plate.
    */
   private static buildDefenderSuvChassis(
     group: THREE.Group,
@@ -1366,50 +1495,117 @@ export class VehicleFactory {
       group.add(lowerClad, chromeStep);
     });
 
-    // 6. Signature Front Face: DEFENDER Hood Script, Crossbar Grille, Half-Ring LEDs & Heavy A-Frame Bullbar
-    const hoodGrilleTex = this.createDefenderHoodGrilleTexture();
-    const hoodFrontPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.16, 0.28),
-      new THREE.MeshBasicMaterial({ map: hoodGrilleTex || undefined, transparent: true }),
+    // 6. Modern Land Rover Defender Front Face (No Bullbar):
+    // Painted hood brow w/ stamped DEFENDER lettering, perforated upper grille w/ green oval,
+    // symmetrical circular-halo + outer dual-cube LED headlights, painted corner cheeks,
+    // prominent matte-black stepped twin-grille central bumper, side fog lamps & front license plate
+    const hoodNoseLip = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.09, 0.16), mainMat);
+    hoodNoseLip.position.set(0, 0.99, 1.88);
+    hoodNoseLip.rotation.x = -0.22;
+    group.add(hoodNoseLip);
+
+    const hoodScriptTex = this.createDefenderHoodScriptTexture();
+    const hoodScriptPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.96, 0.09),
+      new THREE.MeshBasicMaterial({ map: hoodScriptTex || undefined, transparent: true }),
     );
-    hoodFrontPanel.position.set(0, 0.90, 1.915);
-    group.add(hoodFrontPanel);
+    hoodScriptPanel.position.set(0, 0.995, 1.964);
+    hoodScriptPanel.rotation.x = -0.22;
+    group.add(hoodScriptPanel);
 
-    const hlTex = this.createDefenderHeadlampTexture();
-    [-0.66, 0.66].forEach((hx) => {
-      const hl = new THREE.Mesh(
-        new THREE.BoxGeometry(0.36, 0.22, 0.10),
-        new THREE.MeshBasicMaterial({ map: hlTex || undefined, color: 0xffffff }),
+    // Slim recessed upper grille between square headlights
+    const upperGrilleBacking = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.12, 0.08), glossBlackMat);
+    upperGrilleBacking.position.set(0, 0.87, 1.935);
+    group.add(upperGrilleBacking);
+
+    const upperGrilleTex = this.createDefenderUpperGrilleTexture();
+    const upperGrilleFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.84, 0.105),
+      new THREE.MeshBasicMaterial({ map: upperGrilleTex || undefined }),
+    );
+    upperGrilleFace.position.set(0, 0.87, 1.978);
+    group.add(upperGrilleFace);
+
+    // Symmetrical Square Gloss-Black Matrix LED Headlight Housings
+    const hlLeftTex = this.createDefenderHeadlampTexture('left');
+    const hlRightTex = this.createDefenderHeadlampTexture('right');
+    [-0.64, 0.64].forEach((hx) => {
+      const hlFrame = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.12), glossBlackMat);
+      hlFrame.position.set(hx, 0.84, 1.915);
+      group.add(hlFrame);
+
+      const hlFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.34, 0.185),
+        new THREE.MeshBasicMaterial({ map: (hx < 0 ? hlLeftTex : hlRightTex) || undefined, color: 0xffffff }),
       );
-      hl.position.set(hx, 0.84, 1.88);
-      group.add(hl);
-      headlights.push(hl);
+      hlFace.position.set(hx, 0.84, 1.978);
+      group.add(hlFace);
+      headlights.push(hlFace);
     });
 
-    // Lower Front Black Bumper + Twin Silver-Mesh Side Vents
-    const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.32, 0.24), claddingMat);
-    frontBumper.position.set(0, 0.54, 1.88);
-    group.add(frontBumper);
+    // Sleek painted body-color center bridge + left/right painted lower corner bumper cheeks
+    const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.08, 0.14), mainMat);
+    noseBridge.position.set(0, 0.715, 1.915);
+    group.add(noseBridge);
 
-    [-0.66, 0.66].forEach((vx) => {
-      const meshVent = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.06), silverMeshMat);
-      meshVent.position.set(vx, 0.58, 1.99);
-      group.add(meshVent);
+    [-0.67, 0.67].forEach((cx) => {
+      const paintedCheek = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, 0.24), mainMat);
+      paintedCheek.position.set(cx, 0.545, 1.87);
+      group.add(paintedCheek);
     });
 
-    // Signature Protruding Matte-Black Expedition A-Frame Front Bullbar Guard
-    [-0.42, 0.42].forEach((bx) => {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.50, 0.14), claddingMat);
-      post.position.set(bx, 0.62, 2.02);
-      group.add(post);
+    // Bold Matte-Black Stepped Central Bumper Surround
+    const centerBumperBlock = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.35, 0.20), claddingMat);
+    centerBumperBlock.position.set(0, 0.535, 1.915);
+    group.add(centerBumperBlock);
+
+    // Side gloss-black fog-light trim wings extending into painted cheeks
+    [-0.56, 0.56].forEach((fx) => {
+      const fogBezel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.105, 0.12), glossBlackMat);
+      fogBezel.position.set(fx, 0.555, 1.935);
+      const fogLens = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.022, 0.022, 0.02, 16),
+        new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+      );
+      fogLens.rotateX(Math.PI / 2);
+      fogLens.position.set(fx + Math.sign(fx) * 0.06, 0.555, 1.998);
+      group.add(fogBezel, fogLens);
     });
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.10, 0.14), claddingMat);
-    topBar.position.set(0, 0.84, 2.02);
-    const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.09, 0.13), claddingMat);
-    midBar.position.set(0, 0.66, 2.02);
-    const lowBar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.09, 0.13), claddingMat);
-    lowBar.position.set(0, 0.44, 2.01);
-    group.add(topBar, midBar, lowBar);
+
+    // Twin Stacked Honeycomb Radiator Intakes (Upper Narrow Slot + Main Lower Grille)
+    const honeycombTex = this.createDefenderHoneycombTexture();
+    const upperIntakeSlot = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.76, 0.06),
+      new THREE.MeshBasicMaterial({ map: honeycombTex || undefined }),
+    );
+    upperIntakeSlot.position.set(0, 0.665, 2.018);
+
+    const lowerMainGrille = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.76, 0.165),
+      new THREE.MeshBasicMaterial({ map: honeycombTex || undefined }),
+    );
+    lowerMainGrille.position.set(0, 0.53, 2.018);
+    group.add(upperIntakeSlot, lowerMainGrille);
+
+    // Crisp Front License Plate ("401 BBS") on Lower Center Bumper
+    const plateTex = this.createDefenderPlateTexture();
+    const frontPlate = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.42, 0.092),
+      new THREE.MeshBasicMaterial({ map: plateTex || undefined }),
+    );
+    frontPlate.position.set(0, 0.405, 2.022);
+    group.add(frontPlate);
+
+    // Rugged Lower Matte-Black Front Skid Guard & Center Sensor Detail
+    const lowerSkidPlate = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.11, 0.26), claddingMat);
+    lowerSkidPlate.position.set(0, 0.34, 1.87);
+    const radarCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.032, 0.032, 0.04, 16),
+      new THREE.MeshStandardMaterial({ color: 0x926239, roughness: 0.4, metalness: 0.5 }),
+    );
+    radarCap.rotateX(Math.PI / 2);
+    radarCap.position.set(0, 0.335, 2.00);
+    group.add(lowerSkidPlate, radarCap);
 
     // 7. Rear Tailgate, Exposed Full-Size Spare Wheel & Quad Square Defender Tail Lamps
     const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.44, 0.06), defGlassMat);
