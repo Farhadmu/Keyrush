@@ -30,7 +30,7 @@ export const TRACK_THEMES: TrackThemeMeta[] = [
   {
     id: 'mountain_peak',
     name: 'Alpine Mountain Pass',
-    desc: 'Crisp daylight sky, emerald pine valleys & snow-capped peaks',
+    desc: 'Snow-capped jagged hero peaks, pine valleys & timber verge rails',
     badge: 'Daylight Natural',
     previewImage: '/assets/tracks/mountain_peak.svg',
     dot: 'bg-emerald-400',
@@ -39,7 +39,7 @@ export const TRACK_THEMES: TrackThemeMeta[] = [
   {
     id: 'coastal_ocean',
     name: 'Pacific Coastal Drive',
-    desc: 'Sunny ocean horizon, palm shoreline & sunlit seaside cliffs',
+    desc: 'Curved coconut palms, coastal lighthouse, sea stacks & sunlit ocean',
     badge: 'Ocean Daylight',
     previewImage: '/assets/tracks/coastal_ocean.svg',
     dot: 'bg-sky-400',
@@ -48,7 +48,7 @@ export const TRACK_THEMES: TrackThemeMeta[] = [
   {
     id: 'desert_dunes',
     name: 'Golden Sunset Canyon',
-    desc: 'Warm golden-hour sky, desert dunes, red mesas & cacti',
+    desc: 'Stratified red-rock mesas, canyon arches, dunes & golden-hour glow',
     badge: 'Sunset Golden Hour',
     previewImage: '/assets/tracks/desert_dunes.svg',
     dot: 'bg-amber-400',
@@ -57,7 +57,7 @@ export const TRACK_THEMES: TrackThemeMeta[] = [
   {
     id: 'autumn_forest',
     name: 'Autumn Forest Valley',
-    desc: 'Amber & crimson maple forest lining an afternoon highway',
+    desc: 'Crimson maples, silver birch groves & rustic stone-timber highway',
     badge: 'Afternoon Natural',
     previewImage: '/assets/tracks/autumn_forest.svg',
     dot: 'bg-orange-400',
@@ -66,7 +66,7 @@ export const TRACK_THEMES: TrackThemeMeta[] = [
   {
     id: 'cyber_highway',
     name: 'Twilight Ocean Skyway',
-    desc: 'Elevated twilight expressway bridge with crisp dusk glow',
+    desc: 'Cable-stayed A-frame suspension bridge spanning an illuminated harbor',
     badge: 'Twilight Bridge',
     previewImage: '/assets/tracks/cyber_highway.svg',
     dot: 'bg-indigo-400',
@@ -75,7 +75,7 @@ export const TRACK_THEMES: TrackThemeMeta[] = [
   {
     id: 'neon_city',
     name: 'Night City Circuit',
-    desc: 'Deep indigo metropolis skyline with illuminated streetlamps',
+    desc: 'Stepped cyberpunk skyscrapers, rooftop spires & glowing plaza totems',
     badge: 'Night City',
     previewImage: '/assets/tracks/neon_city.svg',
     dot: 'bg-cyan-400',
