@@ -434,61 +434,61 @@ export default function ThreeGarage({
       {/* 3D Viewport Column */}
       <div className="relative flex-1 rounded-2xl border border-white/10 bg-surface/90 overflow-hidden shadow-2xl flex flex-col">
         {/* Top Status Overlay */}
-        <div className="absolute top-4 left-4 z-10 flex items-center space-x-3">
-          <div className="flex items-center space-x-2 bg-background/80 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10">
-            <span className="w-2.5 h-2.5 rounded-full bg-accent animate-ping" />
-            <span className="text-xs font-mono font-bold tracking-wider text-accent uppercase">
-              {webGlAvailable ? 'Three.js 3D WebGL Showroom' : '2D Canvas Fallback'}
+        <div className="absolute top-3 left-3 z-10 flex flex-wrap items-center gap-1.5 max-w-[55%]">
+          <div className="flex items-center space-x-1.5 bg-background/80 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/10">
+            <span className="w-2 h-2 rounded-full bg-accent animate-ping shrink-0" />
+            <span className="text-[10px] sm:text-xs font-mono font-bold tracking-wider text-accent uppercase truncate">
+              <span className="hidden sm:inline">Three.js 3D WebGL </span>Showroom
             </span>
           </div>
 
           {isSelected && (
-            <div className="flex items-center space-x-1.5 bg-success/20 border border-success/40 px-3 py-1.5 rounded-full text-xs font-semibold text-success">
-              <Check className="w-3.5 h-3.5" />
+            <div className="hidden sm:flex items-center space-x-1 bg-success/20 border border-success/40 px-2.5 py-1 rounded-full text-[11px] font-semibold text-success">
+              <Check className="w-3 h-3" />
               <span>EQUIPPED</span>
             </div>
           )}
         </div>
 
         {/* Camera Control Badges */}
-        <div className="absolute top-4 right-4 z-10 flex items-center space-x-2">
+        <div className="absolute top-3 right-3 z-10 flex items-center space-x-1.5 sm:space-x-2">
           <button
             onClick={() => setAutoRotate(!autoRotate)}
-            className={`p-2 rounded-lg backdrop-blur-md border text-xs font-medium transition flex items-center space-x-1.5 ${
+            className={`px-2 py-1.5 sm:p-2 rounded-lg backdrop-blur-md border text-[11px] sm:text-xs font-medium transition flex items-center space-x-1 ${
               autoRotate
                 ? 'bg-primary/20 border-primary/40 text-primary'
                 : 'bg-surface/80 border-white/10 text-text-muted hover:text-white'
             }`}
             title="Toggle Turntable Spin"
           >
-            <RotateCw className={`w-4 h-4 ${autoRotate ? 'animate-spin' : ''}`} style={{ animationDuration: '6s' }} />
-            <span>Spin</span>
+            <RotateCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${autoRotate ? 'animate-spin' : ''}`} style={{ animationDuration: '6s' }} />
+            <span className="hidden sm:inline">Spin</span>
           </button>
 
           <button
             onClick={() => setExhaustPreview(!exhaustPreview)}
-            className={`p-2 rounded-lg backdrop-blur-md border text-xs font-medium transition flex items-center space-x-1.5 ${
+            className={`px-2 py-1.5 sm:p-2 rounded-lg backdrop-blur-md border text-[11px] sm:text-xs font-medium transition flex items-center space-x-1 ${
               exhaustPreview
                 ? 'bg-slate-200/20 border-slate-300/50 text-white ring-2 ring-white/20'
                 : 'bg-surface/80 border-white/10 text-text-muted hover:text-white'
             }`}
             title="Preview Sports Exhaust Smoke"
           >
-            <Wind className="w-4 h-4" />
-            <span>Exhaust</span>
+            <Wind className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span className="hidden sm:inline">Exhaust</span>
           </button>
 
           <button
             onClick={toggleNitro}
-            className={`p-2 rounded-lg backdrop-blur-md border text-xs font-medium transition flex items-center space-x-1.5 ${
+            className={`px-2 py-1.5 sm:p-2 rounded-lg backdrop-blur-md border text-[11px] sm:text-xs font-medium transition flex items-center space-x-1 ${
               nitroPreview
                 ? 'bg-accent/20 border-accent/40 text-accent ring-2 ring-accent/30'
                 : 'bg-surface/80 border-white/10 text-text-muted hover:text-white'
             }`}
             title="Preview Nitro Thrusters"
           >
-            <Flame className="w-4 h-4" />
-            <span>Nitro</span>
+            <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            <span className="hidden sm:inline">Nitro</span>
           </button>
         </div>
 
@@ -496,10 +496,10 @@ export default function ThreeGarage({
         {webGlAvailable ? (
           <div
             ref={mountRef}
-            className="w-full h-[460px] cursor-grab active:cursor-grabbing select-none"
+            className="w-full h-[300px] sm:h-[400px] lg:h-[460px] cursor-grab active:cursor-grabbing select-none"
           />
         ) : (
-          <div className="w-full h-[460px] flex flex-col items-center justify-center p-8 bg-surface-dark text-center">
+          <div className="w-full h-[300px] sm:h-[400px] lg:h-[460px] flex flex-col items-center justify-center p-8 bg-surface-dark text-center">
             <div className="p-4 rounded-full bg-accent/10 border border-accent/20 text-accent mb-4">
               <ShieldCheck className="w-12 h-12" />
             </div>
@@ -642,7 +642,7 @@ export default function ThreeGarage({
               <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2">
                 Chassis Paint Color
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {PRESET_COLORS.map((c) => (
                   <button
                     key={c.hex}
@@ -781,7 +781,7 @@ export default function ThreeGarage({
                 <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2">
                   Neon Glow Color
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {PRESET_COLORS.map((c) => (
                     <button
                       key={c.hex}
@@ -804,7 +804,7 @@ export default function ThreeGarage({
               <label className="text-xs font-semibold text-text-muted uppercase tracking-wider block mb-2">
                 Nitro Exhaust Flame Color
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {PRESET_COLORS.slice(0, 6).map((c) => (
                   <button
                     key={`nitro-${c.hex}`}

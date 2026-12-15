@@ -7,6 +7,7 @@ import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { Profile, ProfileSchema } from '../users/schemas/profile.schema';
+import { BlockedEmail, BlockedEmailSchema } from '../users/schemas/blocked-email.schema';
 import { Session, SessionSchema } from './schemas/session.schema';
 
 @Module({
@@ -27,6 +28,7 @@ import { Session, SessionSchema } from './schemas/session.schema';
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
       { name: Profile.name, schema: ProfileSchema },
+      { name: BlockedEmail.name, schema: BlockedEmailSchema },
       { name: Session.name, schema: SessionSchema },
     ]),
   ],

@@ -29,6 +29,9 @@ export class User {
   @Prop({ default: 'BD' })
   country: string;
 
+  @Prop({ default: '', trim: true, maxlength: 140 })
+  university: string;
+
   @Prop({ default: 'EN', enum: ['EN', 'BN'] })
   languagePreference: string;
 

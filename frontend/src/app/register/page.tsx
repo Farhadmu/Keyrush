@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, setAuthSession } from '../../lib/api';
 import { reconnectRacingSocket } from '../../lib/socket';
-import { UserPlus, User, Mail, Lock, Globe, AlertCircle } from 'lucide-react';
+import { UserPlus, User, Mail, Lock, AlertCircle } from 'lucide-react';
+import UniversitySelector from '../../components/UniversitySelector';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -13,6 +14,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [country, setCountry] = useState('BD');
+  const [university, setUniversity] = useState('');
   const [languagePreference, setLanguagePreference] = useState('EN');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -28,6 +30,7 @@ export default function RegisterPage() {
         email,
         password,
         country,
+        university: university.trim(),
         languagePreference,
       });
       setAuthSession(res.user, res.accessToken, res.refreshToken);
@@ -107,7 +110,18 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-xs font-semibold text-text">University / Institution (Select 140+ BD or Type Custom)</label>
+            <div className="mt-1">
+              <UniversitySelector
+                value={university}
+                onChange={setUniversity}
+                required={true}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-xs font-semibold text-text">Country</label>
               <select

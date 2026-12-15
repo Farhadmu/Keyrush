@@ -6,6 +6,8 @@ export interface UserSession {
   email: string;
   roles: string[];
   country: string;
+  university?: string;
+  avatarUrl?: string;
   accessToken: string;
   refreshToken?: string;
   isEmailVerified?: boolean;
@@ -169,6 +171,8 @@ export const api = {
   getMyDashboard: () => apiFetch('/users/me/dashboard'),
   updateProfile: (payload: any) => apiFetch('/users/profile', { method: 'PATCH', body: JSON.stringify(payload) }),
   updateCar: (carId: string) => apiFetch('/users/car', { method: 'PATCH', body: JSON.stringify({ carId }) }),
+  deleteMyAccount: (password: string) =>
+    apiFetch('/users/me', { method: 'DELETE', body: JSON.stringify({ password }) }),
 
   // Admin
   getAdminUsers: (params: { search?: string; role?: string; status?: string; page?: number; limit?: number } = {}) => {
@@ -184,6 +188,16 @@ export const api = {
     apiFetch(`/users/admin/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   updateUserRoles: (id: string, roles: string[]) =>
     apiFetch(`/users/admin/${id}/roles`, { method: 'PATCH', body: JSON.stringify({ roles }) }),
+  deleteUserAdmin: (id: string, blockEmail: boolean = false, reason?: string) =>
+    apiFetch(`/users/admin/${id}?blockEmail=${blockEmail ? 'true' : 'false'}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ blockEmail, reason }),
+    }),
+  getBlockedEmailsAdmin: () => apiFetch('/users/admin/blocked-emails'),
+  blockEmailAdmin: (email: string, reason?: string) =>
+    apiFetch('/users/admin/block-email', { method: 'POST', body: JSON.stringify({ email, reason }) }),
+  unblockEmailAdmin: (email: string) =>
+    apiFetch(`/users/admin/blocked-emails/${encodeURIComponent(email)}`, { method: 'DELETE' }),
 
   // Typing & Practice
   getRandomPassage: (language: string = 'EN', difficulty?: string, wordCount?: number) =>

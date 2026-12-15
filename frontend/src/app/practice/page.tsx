@@ -1204,7 +1204,7 @@ export default function PracticePage() {
                   <span className="font-mono font-bold text-text-muted uppercase tracking-wider">Starting Slot</span>
                   <span className="font-mono text-emerald-400 font-bold">Lane #{playerStartingSlot}</span>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {[
                     { label: 'Pole #1', slot: 1 },
                     { label: `Mid #${Math.max(1, Math.ceil(gridSize / 2))}`, slot: Math.max(1, Math.ceil(gridSize / 2)) },
@@ -1286,8 +1286,8 @@ export default function PracticePage() {
         </div>
 
         {/* RIGHT COLUMN (Sticky): MISSION BRIEF & LAUNCH CTA */}
-        <div className="lg:sticky lg:top-24 space-y-4">
-          <div className="glass-panel action-stripe-top rounded-3xl border border-primary/30 bg-surface/95 p-6 shadow-2xl space-y-5">
+        <div className="lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto space-y-4">
+          <div className="glass-panel action-stripe-top rounded-3xl border border-primary/30 bg-surface/95 p-5 sm:p-6 shadow-2xl space-y-4 sm:space-y-5">
             <div className="border-b border-white/10 pb-4">
               <div className="flex items-center space-x-2 text-xs font-mono font-bold text-accent uppercase tracking-wider">
                 <Gauge className="h-4 w-4" />

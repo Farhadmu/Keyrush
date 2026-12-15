@@ -35,7 +35,7 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col justify-between cyber-grid relative selection:bg-accent/30 selection:text-text">
         <AnimatedRacingBackdrop />
         <CarCursorOverlay />
-        <div className="relative z-10 flex min-h-screen flex-col justify-between overflow-x-hidden">
+        <div className="relative z-10 flex min-h-screen flex-col justify-between overflow-x-clip">
           <Navbar />
           <main className="flex-1 w-full">{children}</main>
           <Footer />

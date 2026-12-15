@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { api, getCurrentUser } from '../../../lib/api';
+import { api, getCurrentUser, setAuthSession, getAuthToken } from '../../../lib/api';
 import { checkGamingAccess } from '../../../lib/roleGuard';
-import { Car, Save, CheckCircle2, User, Globe, AlertCircle } from 'lucide-react';
+import UniversitySelector from '../../../components/UniversitySelector';
+import { Car, Save, CheckCircle2, User, Upload, Image as ImageIcon } from 'lucide-react';
 
 export default function ProfilePage() {
   const [user, setUser] = useState<any>(null);
@@ -11,8 +12,10 @@ export default function ProfilePage() {
   const [cars, setCars] = useState<any[]>([]);
   const [selectedCar, setSelectedCar] = useState('car_cyber_phantom');
   const [displayName, setDisplayName] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
   const [bio, setBio] = useState('');
   const [country, setCountry] = useState('BD');
+  const [university, setUniversity] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
   const [loading, setLoading] = useState(true);
@@ -38,11 +41,46 @@ export default function ProfilePage() {
       setCars(carList || []);
       setSelectedCar(data.profile?.selectedCarId || 'car_cyber_phantom');
       setDisplayName(data.profile?.displayName || cur.username);
+      setAvatarUrl(data.profile?.avatarUrl || '');
       setBio(data.profile?.bio || '');
       setCountry(data.user?.country || 'BD');
+      setUniversity(data.user?.university || '');
       setLoading(false);
     });
   }, []);
+
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please select a valid image file (PNG, JPG, WebP).');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // Center-crop square thumbnail so any portrait/landscape photo fits cleanly
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        setAvatarUrl(dataUrl);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,13 +88,30 @@ export default function ProfilePage() {
     setSavedMsg('');
 
     try {
-      await api.updateProfile({
+      const res = await api.updateProfile({
         displayName,
         bio,
+        avatarUrl,
         country,
+        university: university.trim(),
         selectedCarId: selectedCar,
       });
-      setSavedMsg('Profile updated successfully!');
+      const token = getAuthToken();
+      if (token && res?.user) {
+        setAuthSession(
+          {
+            id: res.user._id || res.user.id || getCurrentUser()?.id,
+            username: res.user.username,
+            email: res.user.email,
+            roles: res.user.roles,
+            country: res.user.country,
+            university: res.user.university,
+            avatarUrl: res.profile?.avatarUrl || avatarUrl,
+          },
+          token,
+        );
+      }
+      setSavedMsg('Profile picture & account details updated!');
       setTimeout(() => setSavedMsg(''), 4000);
     } catch (err: any) {
       alert(err.message || 'Failed to update profile');
@@ -145,10 +200,44 @@ export default function ProfilePage() {
         </div>
 
         {/* Profile Settings Form */}
-        <form onSubmit={handleSave} className="glass-panel p-6 rounded-2xl border border-white/10 space-y-5">
+        <form onSubmit={handleSave} className="glass-panel p-5 sm:p-6 rounded-2xl border border-white/10 space-y-6">
           <div className="flex items-center space-x-2">
             <User className="h-5 w-5 text-primary" />
-            <h2 className="text-base font-bold text-text">Account Details</h2>
+            <h2 className="text-base font-bold text-text">Profile Photo &amp; Account Details</h2>
+          </div>
+
+          {/* Profile Picture Uploader */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl bg-surface/60 border border-white/10">
+            <img
+              src={avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
+              alt="Player Avatar"
+              className="w-20 h-20 rounded-2xl object-cover border-2 border-accent/60 shadow-lg shrink-0"
+            />
+            <div className="flex-1 space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-accent text-black font-bold text-xs cursor-pointer hover:opacity-90 transition">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Upload Profile Photo</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleAvatarFileChange}
+                    className="hidden"
+                  />
+                </label>
+                <span className="text-[11px] font-mono text-text-muted">Auto-cropped 256&times;256 square</span>
+              </div>
+              <div className="flex items-center space-x-2">
+                <ImageIcon className="h-3.5 w-3.5 text-text-muted shrink-0" />
+                <input
+                  type="text"
+                  value={avatarUrl.startsWith('data:') ? '' : avatarUrl}
+                  onChange={(e) => setAvatarUrl(e.target.value)}
+                  placeholder="Or paste custom image URL (https://...)"
+                  className="w-full px-3 py-1.5 rounded-lg bg-surface-dark border border-white/10 text-xs text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -176,6 +265,14 @@ export default function ProfilePage() {
                 <option value="CA">Canada (CA)</option>
                 <option value="SG">Singapore (SG)</option>
               </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-text-muted mb-1">University / Institution</label>
+              <UniversitySelector
+                value={university}
+                onChange={setUniversity}
+              />
             </div>
 
             <div className="sm:col-span-2">

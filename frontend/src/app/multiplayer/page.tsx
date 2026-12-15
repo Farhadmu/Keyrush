@@ -1504,8 +1504,8 @@ function MultiplayerContent() {
 
       {/* My Created Rooms & Active Session Only (Zero Public/Other Room Exposure) */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-bold text-text">Your Rooms & Active Session</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+          <h2 className="font-display text-base font-bold text-text">Your Rooms &amp; Active Session</h2>
           <span className="text-[11px] font-mono text-text-muted">
             Other players&apos; running rooms are never listed
           </span>

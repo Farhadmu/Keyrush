@@ -1,12 +1,4 @@
-import {
-  Injectable,
-  ConflictException,
-  UnauthorizedException,
-  BadRequestException,
-  ForbiddenException,
-  NotFoundException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, ConflictException, UnauthorizedException, BadRequestException, ForbiddenException, NotFoundException, Logger, Optional } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -14,6 +6,7 @@ import * as argon2 from '@node-rs/argon2';
 import * as crypto from 'crypto';
 import { User, UserDocument, UserRole, UserStatus } from '../users/schemas/user.schema';
 import { Profile, ProfileDocument } from '../users/schemas/profile.schema';
+import { BlockedEmail, BlockedEmailDocument } from '../users/schemas/blocked-email.schema';
 import { Session, SessionDocument } from './schemas/session.schema';
 import { AuditService } from '../common/audit/audit.service';
 import { RegisterDto } from './dto/register.dto';
@@ -29,6 +22,7 @@ export class AuthService {
     @InjectModel(Session.name) private sessionModel: Model<SessionDocument>,
     private jwtService: JwtService,
     private auditService: AuditService,
+    @Optional() @InjectModel(BlockedEmail.name) private blockedEmailModel?: Model<BlockedEmailDocument>,
   ) {}
 
   // -------------------------------------------------------------
@@ -138,12 +132,22 @@ export class AuthService {
     dto: RegisterDto,
     metadata: { ip?: string; userAgent?: string } = {},
   ) {
+    const normalizedEmail = dto.email.toLowerCase().trim();
+    const blocked = this.blockedEmailModel
+      ? await this.blockedEmailModel.findOne({ email: normalizedEmail })
+      : null;
+    if (blocked) {
+      throw new ForbiddenException(
+        'This email address has been blocked by platform administration and cannot register a new account.',
+      );
+    }
+
     const existingUser = await this.userModel.findOne({
-      $or: [{ email: dto.email.toLowerCase() }, { username: dto.username }],
+      $or: [{ email: normalizedEmail }, { username: dto.username }],
     });
 
     if (existingUser) {
-      if (existingUser.email === dto.email.toLowerCase()) {
+      if (existingUser.email === normalizedEmail) {
         throw new ConflictException('Email already registered');
       }
       throw new ConflictException('Username is already taken');
@@ -155,9 +159,10 @@ export class AuthService {
 
     const user = new this.userModel({
       username: dto.username,
-      email: dto.email.toLowerCase(),
+      email: normalizedEmail,
       passwordHash,
       country: dto.country || 'BD',
+      university: (dto.university || '').trim().slice(0, 140),
       languagePreference: dto.languagePreference || 'EN',
       roles: [UserRole.PLAYER],
       status: UserStatus.ACTIVE,
@@ -194,7 +199,7 @@ export class AuthService {
       action: 'AUTH_REGISTER',
       resource: 'USER',
       resourceId: user._id.toString(),
-      details: { email: user.email, country: user.country },
+      details: { email: user.email, country: user.country, university: user.university || '' },
       ipAddress: metadata.ip,
       userAgent: metadata.userAgent,
     });
@@ -207,6 +212,7 @@ export class AuthService {
         email: user.email,
         roles: user.roles,
         country: user.country,
+        university: user.university,
         isEmailVerified: user.isEmailVerified,
       },
       profile,
@@ -308,6 +314,7 @@ export class AuthService {
         email: user.email,
         roles: user.roles,
         country: user.country,
+        university: user.university || '',
         isEmailVerified: user.isEmailVerified,
       },
       profile,

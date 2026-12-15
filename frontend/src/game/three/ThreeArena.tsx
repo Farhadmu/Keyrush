@@ -205,10 +205,11 @@ export default function ThreeArena({
       powerPreference: 'high-performance',
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(graphicsQuality === 'high' ? Math.min(window.devicePixelRatio, 2) : 1);
+    renderer.setPixelRatio(graphicsQuality === 'high' ? Math.min(window.devicePixelRatio || 1, 2.5) : 1.25);
     renderer.shadowMap.enabled = graphicsQuality === 'high';
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.24;
     rendererRef.current = renderer;
 
     const studioEnv = createStudioEnvMap(renderer);

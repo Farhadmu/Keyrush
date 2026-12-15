@@ -23,5 +23,10 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(140)
+  university?: string;
+
+  @IsOptional()
+  @IsString()
   languagePreference?: string;
 }

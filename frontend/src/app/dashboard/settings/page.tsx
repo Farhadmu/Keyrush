@@ -1,15 +1,22 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { api, getCurrentUser } from '../../../lib/api';
-import { Shield, Smartphone, Key, Monitor, LogOut, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { api, clearAuthSession, getCurrentUser, setAuthSession, getAuthToken } from '../../../lib/api';
+import { disconnectRacingSocket } from '../../../lib/socket';
+import { Smartphone, Monitor, CheckCircle2, AlertTriangle, Trash2, Upload, User } from 'lucide-react';
 
 export default function SettingsPage() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [twoFactorSetup, setTwoFactorSetup] = useState<any>(null);
   const [verificationCode, setVerificationCode] = useState('');
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [msg, setMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -18,14 +25,76 @@ export default function SettingsPage() {
 
   const loadSettings = async () => {
     try {
-      const [userRes, sessRes] = await Promise.all([
+      const [userRes, sessRes, dashRes] = await Promise.all([
         api.me(),
         api.getSessions().catch(() => []),
+        api.getMyDashboard().catch(() => null),
       ]);
       setTwoFactorEnabled(userRes?.user?.twoFactorEnabled || false);
       setSessions(sessRes || []);
+      setAvatarUrl(dashRes?.profile?.avatarUrl || '');
     } catch (e) {}
     setLoading(false);
+  };
+
+  const handleSettingsAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    setSavingAvatar(true);
+    setErrorMsg('');
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = async () => {
+        try {
+          const size = 256;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          const minSide = Math.min(img.width, img.height);
+          ctx.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, size, size);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+          const res = await api.updateProfile({ avatarUrl: dataUrl });
+          setAvatarUrl(dataUrl);
+          const token = getAuthToken();
+          const cur = getCurrentUser();
+          if (token && cur) {
+            setAuthSession({ ...cur, avatarUrl: res?.profile?.avatarUrl || dataUrl }, token);
+          }
+          setMsg('Profile picture uploaded and saved!');
+          setTimeout(() => setMsg(''), 4000);
+        } catch (err: any) {
+          setErrorMsg(err.message || 'Could not upload profile photo.');
+        } finally {
+          setSavingAvatar(false);
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleDeleteMyAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
+      setErrorMsg('Please type DELETE to confirm permanent account deletion.');
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      await api.deleteMyAccount(deletePassword);
+      disconnectRacingSocket();
+      clearAuthSession();
+      window.location.href = '/';
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to delete account. Please verify your password.');
+      setDeletingAccount(false);
+    }
   };
 
   const handleStart2Fa = async () => {
@@ -86,10 +155,49 @@ export default function SettingsPage() {
 
         {msg && (
           <div className="flex items-center space-x-2 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs">
-            <CheckCircle2 className="h-4 w-4" />
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{msg}</span>
           </div>
         )}
+
+        {errorMsg && (
+          <div className="flex items-center space-x-2 p-3 rounded-xl bg-danger/10 border border-danger/30 text-danger text-xs">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Quick Profile Picture Upload inside Settings */}
+        <div className="glass-panel p-5 sm:p-6 rounded-2xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center space-x-4">
+            <img
+              src={avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
+              alt="Profile Avatar"
+              className="w-16 h-16 rounded-2xl object-cover border-2 border-accent/60 shrink-0"
+            />
+            <div>
+              <h2 className="text-sm font-bold text-text flex items-center space-x-1.5">
+                <User className="h-4 w-4 text-accent" />
+                <span>Profile Picture</span>
+              </h2>
+              <p className="text-xs text-text-muted mt-0.5">
+                Upload a new avatar photo directly from your device.
+              </p>
+            </div>
+          </div>
+
+          <label className="inline-flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-accent text-black font-bold text-xs cursor-pointer hover:opacity-90 transition shrink-0">
+            <Upload className="h-3.5 w-3.5" />
+            <span>{savingAvatar ? 'Uploading...' : 'Change Photo'}</span>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              disabled={savingAvatar}
+              onChange={handleSettingsAvatarUpload}
+              className="hidden"
+            />
+          </label>
+        </div>
 
         {/* 2FA Section */}
         <div className="glass-panel p-6 rounded-2xl border border-white/10 space-y-5">
@@ -170,12 +278,12 @@ export default function SettingsPage() {
             {sessions.map((sess) => (
               <div
                 key={sess._id}
-                className="flex items-center justify-between p-3.5 rounded-xl bg-surface/60 border border-white/5"
+                className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-surface/60 border border-white/5"
               >
-                <div className="flex items-center space-x-3">
-                  <Monitor className="h-4 w-4 text-text-muted" />
-                  <div>
-                    <div className="text-xs font-bold text-text">{sess.userAgent || 'Chrome Browser'}</div>
+                <div className="flex items-center space-x-3 min-w-0">
+                  <Monitor className="h-4 w-4 text-text-muted shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-text truncate">{sess.userAgent || 'Chrome Browser'}</div>
                     <div className="text-[10px] text-text-muted font-mono">
                       IP: {sess.ipAddress} • Last active: {new Date(sess.lastActiveAt).toLocaleString()}
                     </div>
@@ -184,7 +292,7 @@ export default function SettingsPage() {
 
                 <button
                   onClick={() => handleRevokeSession(sess._id)}
-                  className="px-2.5 py-1 rounded bg-white/5 hover:bg-danger/20 hover:text-danger text-xs text-text-muted font-semibold transition-all"
+                  className="px-2.5 py-1 rounded bg-white/5 hover:bg-danger/20 hover:text-danger text-xs text-text-muted font-semibold transition-all shrink-0"
                 >
                   Revoke
                 </button>
@@ -192,6 +300,57 @@ export default function SettingsPage() {
             ))}
           </div>
         </div>
+
+        {/* Danger Zone: Permanent Self Account Deletion */}
+        <form onSubmit={handleDeleteMyAccount} className="glass-panel p-5 sm:p-6 rounded-2xl border border-danger/40 bg-danger/5 space-y-4">
+          <div className="flex items-start space-x-3">
+            <div className="p-2.5 rounded-xl bg-danger/15 text-danger border border-danger/30 shrink-0">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-danger">Danger Zone — Delete My Account</h2>
+              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                Permanently delete your KEYRUSH account, profile, and active sessions. This action cannot be undone.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-mono text-text-muted mb-1">Confirm Current Password</label>
+              <input
+                type="password"
+                required
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full px-3 py-2 rounded-xl bg-surface border border-white/10 text-xs text-text focus:border-danger focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-mono text-text-muted mb-1">Type DELETE to confirm</label>
+              <input
+                type="text"
+                required
+                value={deleteConfirmText}
+                onChange={(e) => setDeleteConfirmText(e.target.value)}
+                placeholder="DELETE"
+                className="w-full px-3 py-2 rounded-xl bg-surface border border-white/10 text-xs font-mono text-text focus:border-danger focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={deletingAccount}
+              className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-danger text-white font-bold text-xs hover:opacity-90 disabled:opacity-50 transition"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{deletingAccount ? 'Deleting Account...' : 'Permanently Delete My Account'}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -39,7 +39,7 @@ body {
   background-color: rgb(var(--color-bg));
   color: rgb(var(--color-text));
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color 0.25s ease, color 0.25s ease;
   background-image:
     radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.14) 0%, transparent 60%),

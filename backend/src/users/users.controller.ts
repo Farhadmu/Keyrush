@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Patch,
+  Post,
+  Delete,
   Param,
   Body,
   UseGuards,
@@ -47,6 +49,15 @@ export class UsersController {
     return this.usersService.updateCarSelection(userId, carId);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Delete('me')
+  async deleteMyAccount(
+    @CurrentUser('userId') userId: string,
+    @Body('password') password: string,
+  ) {
+    return this.usersService.deleteMyAccount(userId, password);
+  }
+
   // Admin Endpoints
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
@@ -81,5 +92,59 @@ export class UsersController {
     @CurrentUser('userId') adminUserId: string,
   ) {
     return this.usersService.updateUserRoles(userId, roles, { userId: adminUserId });
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Delete('admin/:id')
+  async deleteUser(
+    @Param('id') userId: string,
+    @Query('blockEmail') blockEmail?: string,
+    @Body() body?: { blockEmail?: boolean; reason?: string },
+    @CurrentUser('userId') adminUserId?: string,
+    @CurrentUser('username') adminUsername?: string,
+  ) {
+    const shouldBlock = blockEmail === 'true' || Boolean(body?.blockEmail);
+    return this.usersService.deleteUserByAdmin(
+      userId,
+      { blockEmail: shouldBlock, reason: body?.reason },
+      { userId: adminUserId, username: adminUsername },
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Get('admin/blocked-emails')
+  async getBlockedEmails() {
+    return this.usersService.getBlockedEmails();
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Post('admin/block-email')
+  async blockEmail(
+    @Body('email') email: string,
+    @Body('reason') reason?: string,
+    @CurrentUser('userId') adminUserId?: string,
+    @CurrentUser('username') adminUsername?: string,
+  ) {
+    return this.usersService.blockEmailByAdmin(email, reason, {
+      userId: adminUserId,
+      username: adminUsername,
+    });
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Delete('admin/blocked-emails/:email')
+  async unblockEmail(
+    @Param('email') email: string,
+    @CurrentUser('userId') adminUserId?: string,
+    @CurrentUser('username') adminUsername?: string,
+  ) {
+    return this.usersService.unblockEmailByAdmin(email, {
+      userId: adminUserId,
+      username: adminUsername,
+    });
   }
 }

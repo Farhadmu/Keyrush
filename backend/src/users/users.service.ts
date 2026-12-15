@@ -1,9 +1,12 @@
-import { Injectable, NotFoundException, BadRequestException, OnModuleInit, Logger, Optional } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, OnModuleInit, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as argon2 from '@node-rs/argon2';
+import * as crypto from 'crypto';
 import { User, UserDocument, UserStatus } from './schemas/user.schema';
 import { Profile, ProfileDocument } from './schemas/profile.schema';
+import { BlockedEmail, BlockedEmailDocument } from './schemas/blocked-email.schema';
+import { Session, SessionDocument } from '../auth/schemas/session.schema';
 import { UserRole, normalizeRole } from '../auth/roles.enum';
 import { AuditService } from '../common/audit/audit.service';
 
@@ -14,6 +17,8 @@ export class UsersService implements OnModuleInit {
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(Profile.name) private profileModel: Model<ProfileDocument>,
+    @InjectModel(BlockedEmail.name) private blockedEmailModel: Model<BlockedEmailDocument>,
+    @InjectModel(Session.name) private sessionModel: Model<SessionDocument>,
     @Optional() private readonly auditService?: AuditService,
   ) {}
 
@@ -150,6 +155,7 @@ export class UsersService implements OnModuleInit {
       bio?: string;
       avatarUrl?: string;
       country?: string;
+      university?: string;
       languagePreference?: string;
       selectedCarId?: string;
     },
@@ -158,13 +164,28 @@ export class UsersService implements OnModuleInit {
     if (!user) throw new NotFoundException('User not found');
 
     if (data.country) user.country = data.country;
+    if (data.university !== undefined) {
+      user.university = String(data.university || '').trim().slice(0, 140);
+    }
     if (data.languagePreference) user.languagePreference = data.languagePreference;
     await user.save();
 
     const updateFields: any = {};
-    if (data.displayName !== undefined) updateFields.displayName = data.displayName;
-    if (data.bio !== undefined) updateFields.bio = data.bio;
-    if (data.avatarUrl !== undefined) updateFields.avatarUrl = data.avatarUrl;
+    if (data.displayName !== undefined) updateFields.displayName = String(data.displayName).slice(0, 40);
+    if (data.bio !== undefined) updateFields.bio = String(data.bio).slice(0, 300);
+    if (data.avatarUrl !== undefined) {
+      const cleaned = String(data.avatarUrl || '').trim();
+      const isValidAvatar =
+        cleaned === '' ||
+        cleaned.startsWith('https://') ||
+        cleaned.startsWith('http://') ||
+        cleaned.startsWith('/assets/') ||
+        /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(cleaned);
+      if (!isValidAvatar || cleaned.length > 450000) {
+        throw new BadRequestException('Invalid profile image format or size exceeds limit (~300KB).');
+      }
+      if (cleaned) updateFields.avatarUrl = cleaned;
+    }
     if (data.selectedCarId !== undefined) updateFields.selectedCarId = data.selectedCarId;
 
     const profile = await this.profileModel.findOneAndUpdate(
@@ -173,7 +194,9 @@ export class UsersService implements OnModuleInit {
       { new: true },
     );
 
-    return { user: user.toObject(), profile };
+    const safeUser = user.toObject();
+    delete (safeUser as any).passwordHash;
+    return { user: safeUser, profile };
   }
 
   async updateCarSelection(userId: string, carId: string) {
@@ -264,5 +287,198 @@ export class UsersService implements OnModuleInit {
     }
 
     return saved;
+  }
+
+  /**
+   * Self-service account deletion from user Settings (requires current password confirmation).
+   */
+  async deleteMyAccount(userId: string, password: string) {
+    const user = await this.userModel.findById(userId);
+    if (!user) throw new NotFoundException('User account not found');
+    if (user.roles?.includes(UserRole.ADMIN)) {
+      throw new BadRequestException('Administrator accounts cannot be self-deleted via user settings.');
+    }
+    if (!password) {
+      throw new BadRequestException('Current password is required to delete your account.');
+    }
+
+    let isMatch = false;
+    if (user.passwordHash?.startsWith('$argon2')) {
+      try {
+        isMatch = await argon2.verify(user.passwordHash, password);
+      } catch {
+        isMatch = false;
+      }
+    } else if (user.passwordHash?.includes(':')) {
+      const [salt, key] = user.passwordHash.split(':');
+      if (salt && key) {
+        const testHash = crypto.scryptSync(password, salt, 64).toString('hex');
+        isMatch = crypto.timingSafeEqual(Buffer.from(key, 'hex'), Buffer.from(testHash, 'hex'));
+      }
+    }
+
+    if (!isMatch) {
+      throw new ForbiddenException('Incorrect password. Account deletion canceled.');
+    }
+
+    const deletedUsername = user.username;
+    const deletedEmail = user.email;
+    await Promise.all([
+      this.sessionModel.deleteMany({ userId: user._id }),
+      this.profileModel.deleteMany({ userId: user._id }),
+      this.userModel.deleteOne({ _id: user._id }),
+    ]);
+
+    if (this.auditService) {
+      await this.auditService.logAction({
+        actorId: userId,
+        actorUsername: deletedUsername,
+        action: 'USER_SELF_DELETED_ACCOUNT',
+        resource: 'USER',
+        resourceId: userId,
+        details: { username: deletedUsername, email: deletedEmail },
+      });
+    }
+
+    return { success: true, message: 'Your account has been permanently deleted.' };
+  }
+
+  /**
+   * Admin permanent user deletion + optional permanent email block.
+   */
+  async deleteUserByAdmin(
+    targetUserId: string,
+    options: { blockEmail?: boolean; reason?: string } = {},
+    actor?: { userId?: string; username?: string },
+  ) {
+    if (actor?.userId && String(actor.userId) === String(targetUserId)) {
+      throw new BadRequestException('Administrators cannot delete their own active account.');
+    }
+
+    const user = await this.userModel.findById(targetUserId);
+    if (!user) throw new NotFoundException('User not found');
+
+    const normalizedEmail = user.email.toLowerCase().trim();
+    const deletedUsername = user.username;
+
+    if (options.blockEmail) {
+      await this.blockedEmailModel.findOneAndUpdate(
+        { email: normalizedEmail },
+        {
+          $set: {
+            email: normalizedEmail,
+            reason: options.reason || 'Deleted & email blocked by platform administrator',
+            blockedByAdminId: actor?.userId ? new Types.ObjectId(actor.userId) : null,
+            blockedByUsername: actor?.username || 'ADMIN',
+          },
+        },
+        { upsert: true, new: true },
+      );
+    }
+
+    await Promise.all([
+      this.sessionModel.deleteMany({ userId: user._id }),
+      this.profileModel.deleteMany({ userId: user._id }),
+      this.userModel.deleteOne({ _id: user._id }),
+    ]);
+
+    if (this.auditService) {
+      await this.auditService.logAction({
+        actorId: actor?.userId,
+        actorUsername: actor?.username || 'ADMIN',
+        action: options.blockEmail ? 'ADMIN_DELETE_AND_BLOCK_EMAIL' : 'ADMIN_DELETE_USER',
+        resource: 'USER',
+        resourceId: targetUserId,
+        details: {
+          username: deletedUsername,
+          email: normalizedEmail,
+          emailBlocked: !!options.blockEmail,
+          reason: options.reason || '',
+        },
+      });
+    }
+
+    return {
+      success: true,
+      deletedUserId: targetUserId,
+      emailBlocked: !!options.blockEmail,
+      email: normalizedEmail,
+    };
+  }
+
+  async getBlockedEmails() {
+    return this.blockedEmailModel.find().sort({ createdAt: -1 }).lean();
+  }
+
+  async blockEmailByAdmin(
+    email: string,
+    reason?: string,
+    actor?: { userId?: string; username?: string },
+  ) {
+    const normalized = String(email || '').toLowerCase().trim();
+    if (!normalized || !normalized.includes('@')) {
+      throw new BadRequestException('A valid email address is required.');
+    }
+
+    // Prevent blocking the requesting admin's own email
+    const actorUser = actor?.userId ? await this.userModel.findById(actor.userId) : null;
+    if (actorUser && actorUser.email.toLowerCase() === normalized) {
+      throw new BadRequestException('You cannot block your own administrator email address.');
+    }
+
+    const blockedDoc = await this.blockedEmailModel.findOneAndUpdate(
+      { email: normalized },
+      {
+        $set: {
+          email: normalized,
+          reason: reason || 'Email permanently blocked by platform administrator',
+          blockedByAdminId: actor?.userId ? new Types.ObjectId(actor.userId) : null,
+          blockedByUsername: actor?.username || 'ADMIN',
+        },
+      },
+      { upsert: true, new: true },
+    );
+
+    // If an active account currently holds this email, ban it and revoke sessions immediately
+    const existing = await this.userModel.findOne({ email: normalized });
+    if (existing) {
+      existing.status = UserStatus.BANNED;
+      await existing.save();
+      await this.sessionModel.updateMany({ userId: existing._id }, { isRevoked: true });
+    }
+
+    if (this.auditService) {
+      await this.auditService.logAction({
+        actorId: actor?.userId,
+        actorUsername: actor?.username || 'ADMIN',
+        action: 'ADMIN_BLOCK_EMAIL',
+        resource: 'BLOCKED_EMAIL',
+        resourceId: normalized,
+        details: { email: normalized, reason: blockedDoc.reason, bannedExistingUser: !!existing },
+      });
+    }
+
+    return blockedDoc;
+  }
+
+  async unblockEmailByAdmin(email: string, actor?: { userId?: string; username?: string }) {
+    const normalized = decodeURIComponent(String(email || '')).toLowerCase().trim();
+    const res = await this.blockedEmailModel.deleteOne({ email: normalized });
+    if (res.deletedCount === 0) {
+      throw new NotFoundException('Blocked email record not found');
+    }
+
+    if (this.auditService) {
+      await this.auditService.logAction({
+        actorId: actor?.userId,
+        actorUsername: actor?.username || 'ADMIN',
+        action: 'ADMIN_UNBLOCK_EMAIL',
+        resource: 'BLOCKED_EMAIL',
+        resourceId: normalized,
+        details: { email: normalized },
+      });
+    }
+
+    return { success: true, unblockedEmail: normalized };
   }
 }

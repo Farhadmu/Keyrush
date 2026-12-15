@@ -35,6 +35,8 @@ import {
   Sliders,
   ShieldAlert,
   Layers,
+  Trash2,
+  Ban,
 } from 'lucide-react';
 import { api, getCurrentUser, UserSession } from '../../lib/api';
 import { getUserRole, AppRole } from '../../lib/roleGuard';
@@ -51,14 +53,21 @@ export default function AdminConsolePage() {
   const [healthData, setHealthData] = useState<any>(null);
   const [refreshingHealth, setRefreshingHealth] = useState(false);
 
-  // User Management
+  // User Management & Email Blocklist
   const [users, setUsers] = useState<any[]>([]);
+  const [blockedEmails, setBlockedEmails] = useState<any[]>([]);
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState('');
+  const [blockEmailInput, setBlockEmailInput] = useState('');
+  const [blockReasonInput, setBlockReasonInput] = useState('');
+  const [deleteTargetUser, setDeleteTargetUser] = useState<any | null>(null);
+  const [deleteAlsoBlockEmail, setDeleteAlsoBlockEmail] = useState(true);
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
 
   // Audit Logs
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [auditFilter, setAuditFilter] = useState('');
 
   // AI Trust & Safety Case Reviewer State
   const [quarantineCases, setQuarantineCases] = useState<any[]>([
@@ -122,15 +131,17 @@ export default function AdminConsolePage() {
   const loadConsoleData = async () => {
     setLoading(true);
     try {
-      const [h, u, logs] = await Promise.all([
+      const [h, u, logs, blocked] = await Promise.all([
         api.getHealth().catch(() => null),
         api.getAdminUsers({ limit: 50 }).catch(() => ({ users: [] })),
-        api.getAuditLogs(50).catch(() => []),
+        api.getAuditLogs(100).catch(() => []),
+        api.getBlockedEmailsAdmin().catch(() => []),
       ]);
 
       setHealthData(h);
       setUsers(u?.users || u || []);
       setAuditLogs(Array.isArray(logs) ? logs : logs?.logs || []);
+      setBlockedEmails(Array.isArray(blocked) ? blocked : []);
     } catch (err: any) {
       setMessage({ text: err.message || 'Error fetching administrative dataset.', error: true });
     } finally {
@@ -183,6 +194,67 @@ export default function AdminConsolePage() {
     } catch (err: any) {
       setMessage({ text: err.message || 'Failed to update role.', error: true });
     }
+  };
+
+  const handleConfirmDeleteUser = async () => {
+    if (!deleteTargetUser) return;
+    const uid = deleteTargetUser._id || deleteTargetUser.id;
+    setActionBusyId(uid);
+    try {
+      await api.deleteUserAdmin(
+        uid,
+        deleteAlsoBlockEmail,
+        deleteAlsoBlockEmail ? 'Account deleted and email permanently blocked by administrator' : 'Account deleted by administrator',
+      );
+      setMessage({
+        text: deleteAlsoBlockEmail
+          ? `User ${deleteTargetUser.username} deleted & email (${deleteTargetUser.email}) permanently blocked from re-registering.`
+          : `User ${deleteTargetUser.username} permanently deleted.`,
+        error: false,
+      });
+      setDeleteTargetUser(null);
+      await loadConsoleData();
+    } catch (err: any) {
+      setMessage({ text: err.message || 'Could not delete user.', error: true });
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
+  const handleBlockUserEmail = async (email: string, reason?: string) => {
+    try {
+      await api.blockEmailAdmin(email, reason || 'Blocked by platform administrator');
+      setMessage({ text: `Email ${email} has been permanently blocked from registration & access.`, error: false });
+      setBlockEmailInput('');
+      setBlockReasonInput('');
+      await loadConsoleData();
+    } catch (err: any) {
+      setMessage({ text: err.message || 'Could not block email.', error: true });
+    }
+  };
+
+  const handleUnblockEmail = async (email: string) => {
+    try {
+      await api.unblockEmailAdmin(email);
+      setMessage({ text: `Email ${email} unblocked.`, error: false });
+      await loadConsoleData();
+    } catch (err: any) {
+      setMessage({ text: err.message || 'Could not unblock email.', error: true });
+    }
+  };
+
+  const formatAuditDetails = (log: any): string => {
+    if (!log) return 'Audit checkpoint';
+    if (typeof log.message === 'string' && log.message.trim()) return log.message;
+    const d = log.details;
+    if (typeof d === 'string') return d || 'Audit checkpoint';
+    if (d && typeof d === 'object') {
+      const pairs = Object.entries(d)
+        .filter(([, val]) => val !== undefined && val !== null && val !== '')
+        .map(([k, val]) => `${k}: ${typeof val === 'object' ? JSON.stringify(val) : String(val)}`);
+      if (pairs.length > 0) return pairs.join(' • ');
+    }
+    return log.resourceId ? `Resource ID: ${log.resourceId}` : 'Security event logged';
   };
 
   // Restrict non-admin users
@@ -425,8 +497,9 @@ export default function AdminConsolePage() {
                 className="px-3 py-2 rounded-xl bg-surface border border-white/10 text-xs text-text focus:border-secondary focus:outline-none"
               >
                 <option value="">All Statuses</option>
-                <option value="ACTIVE">ACTIVE</option>
+                      <option value="ACTIVE">ACTIVE</option>
                 <option value="SUSPENDED">SUSPENDED</option>
+                <option value="BANNED">BANNED</option>
               </select>
 
               <button
@@ -442,24 +515,37 @@ export default function AdminConsolePage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-white/10 text-text-muted font-mono uppercase text-[10px]">
                   <tr>
-                    <th className="py-3 px-4">User</th>
+                    <th className="py-3 px-4">User &amp; University</th>
                     <th className="py-3 px-4">Role</th>
                     <th className="py-3 px-4">Country</th>
                     <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Moderation Actions</th>
+                    <th className="py-3 px-4 text-right">Moderation &amp; Security Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5 font-mono">
                   {users.map((u) => {
+                    const uid = u._id || u.id;
+                    const isSelf = currentUser && (currentUser.id === uid || currentUser.email === u.email);
                     const rawRole = (u.roles?.[0] || 'PLAYER').toUpperCase();
                     const primaryRole = rawRole === 'ADMIN' ? 'ADMIN' : 'PLAYER';
-                    const isSuspended = u.status === 'SUSPENDED';
+                    const isSuspended = u.status === 'SUSPENDED' || u.status === 'BANNED';
+                    const isEmailBlocked = blockedEmails.some((b) => b.email === (u.email || '').toLowerCase());
 
                     return (
-                      <tr key={u._id || u.id} className="hover:bg-white/5">
+                      <tr key={uid} className="hover:bg-white/5">
                         <td className="py-3 px-4 font-sans">
-                          <div className="font-bold text-text">{u.username}</div>
+                          <div className="font-bold text-text flex items-center space-x-2">
+                            <span>{u.username}</span>
+                            {isEmailBlocked && (
+                              <span className="px-1.5 py-0.5 rounded bg-danger/20 text-danger text-[9px] font-mono font-bold">
+                                EMAIL BLOCKED
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[10px] text-text-muted font-mono">{u.email}</div>
+                          {u.university && (
+                            <div className="text-[10px] text-accent font-mono mt-0.5">{u.university}</div>
+                          )}
                         </td>
                         <td className="py-3 px-4">
                           <span
@@ -482,32 +568,171 @@ export default function AdminConsolePage() {
                             {u.status || 'ACTIVE'}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right space-x-2">
-                          <select
-                            value={primaryRole}
-                            onChange={(e) => handleChangeUserRole(u, e.target.value)}
-                            className="px-2 py-1 rounded bg-surface border border-white/10 text-[10px] text-text-muted focus:border-secondary focus:outline-none"
-                          >
-                            <option value="PLAYER">PLAYER</option>
-                            <option value="ADMIN">ADMIN</option>
-                          </select>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <select
+                              value={primaryRole}
+                              disabled={!!isSelf}
+                              onChange={(e) => handleChangeUserRole(u, e.target.value)}
+                              className="px-2 py-1 rounded bg-surface border border-white/10 text-[10px] text-text-muted focus:border-secondary focus:outline-none disabled:opacity-40"
+                            >
+                              <option value="PLAYER">PLAYER</option>
+                              <option value="ADMIN">ADMIN</option>
+                            </select>
 
-                          <button
-                            onClick={() => handleToggleUserStatus(u)}
-                            className={`px-2.5 py-1 rounded text-[10px] font-bold ${
-                              isSuspended
-                                ? 'bg-emerald-400/20 text-emerald-400 hover:bg-emerald-400/30'
-                                : 'bg-danger/20 text-danger hover:bg-danger/30'
-                            }`}
-                          >
-                            {isSuspended ? 'Reactivate' : 'Suspend'}
-                          </button>
+                            <button
+                              type="button"
+                              disabled={!!isSelf}
+                              onClick={() => handleToggleUserStatus(u)}
+                              className={`px-2.5 py-1 rounded text-[10px] font-bold disabled:opacity-40 ${
+                                isSuspended
+                                  ? 'bg-emerald-400/20 text-emerald-400 hover:bg-emerald-400/30'
+                                  : 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
+                              }`}
+                            >
+                              {isSuspended ? 'Reactivate' : 'Suspend'}
+                            </button>
+
+                            {!isEmailBlocked && !isSelf && (
+                              <button
+                                type="button"
+                                onClick={() => handleBlockUserEmail(u.email, `Blocked user ${u.username}`)}
+                                title="Ban user & permanently block email from future signup"
+                                className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-danger/15 text-danger border border-danger/30 text-[10px] font-bold hover:bg-danger hover:text-white transition"
+                              >
+                                <Ban className="h-3 w-3" />
+                                <span>Block Email</span>
+                              </button>
+                            )}
+
+                            {!isSelf && (
+                              <button
+                                type="button"
+                                disabled={actionBusyId === uid}
+                                onClick={() => {
+                                  setDeleteTargetUser(u);
+                                  setDeleteAlsoBlockEmail(true);
+                                }}
+                                title="Delete user account permanently"
+                                className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-danger text-white text-[10px] font-bold hover:opacity-90 transition disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>Delete</span>
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
+            </div>
+
+            {/* Delete Confirmation Modal */}
+            {deleteTargetUser && (
+              <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="w-full max-w-md rounded-2xl border border-danger/40 bg-surface p-6 shadow-2xl space-y-4">
+                  <div className="flex items-center space-x-2 text-danger">
+                    <AlertTriangle className="h-5 w-5" />
+                    <h4 className="font-display text-lg font-black">Delete User Account</h4>
+                  </div>
+                  <p className="text-xs text-text-muted leading-relaxed">
+                    Permanently remove <strong className="text-text">{deleteTargetUser.username}</strong> ({deleteTargetUser.email}) and revoke all active sessions?
+                  </p>
+                  <label className="flex items-start space-x-2.5 p-3 rounded-xl bg-surface-dark border border-white/10 cursor-pointer text-xs">
+                    <input
+                      type="checkbox"
+                      checked={deleteAlsoBlockEmail}
+                      onChange={(e) => setDeleteAlsoBlockEmail(e.target.checked)}
+                      className="mt-0.5 accent-red-500"
+                    />
+                    <span className="text-text-muted">
+                      <strong className="text-danger block">Also permanently block this email address</strong>
+                      Prevents this user from registering again with <code>{deleteTargetUser.email}</code>.
+                    </span>
+                  </label>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTargetUser(null)}
+                      className="px-4 py-2 rounded-xl border border-white/15 text-xs font-bold text-text-muted hover:text-text"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusyId === (deleteTargetUser._id || deleteTargetUser.id)}
+                      onClick={handleConfirmDeleteUser}
+                      className="px-4 py-2 rounded-xl bg-danger text-white text-xs font-black hover:opacity-90"
+                    >
+                      {deleteAlsoBlockEmail ? 'Delete & Block Email' : 'Delete User Only'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Blocked Email Registry Section */}
+            <div className="border-t border-white/10 pt-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-bold text-text flex items-center space-x-2">
+                    <Ban className="h-4 w-4 text-danger" />
+                    <span>Blocked Emails Registry ({blockedEmails.length})</span>
+                  </h4>
+                  <p className="text-[11px] text-text-muted">
+                    Blocked email addresses cannot register a new account or log in.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="email"
+                  value={blockEmailInput}
+                  onChange={(e) => setBlockEmailInput(e.target.value)}
+                  placeholder="Enter email address to block..."
+                  className="flex-1 rounded-xl bg-surface border border-white/10 px-3 py-2 text-xs text-text focus:border-danger focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={blockReasonInput}
+                  onChange={(e) => setBlockReasonInput(e.target.value)}
+                  placeholder="Optional reason..."
+                  className="sm:w-56 rounded-xl bg-surface border border-white/10 px-3 py-2 text-xs text-text focus:border-danger focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => blockEmailInput.trim() && handleBlockUserEmail(blockEmailInput.trim(), blockReasonInput.trim())}
+                  className="px-4 py-2 rounded-xl bg-danger text-white text-xs font-bold hover:opacity-90"
+                >
+                  Block Email
+                </button>
+              </div>
+
+              {blockedEmails.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {blockedEmails.map((entry: any) => (
+                    <div
+                      key={entry._id || entry.email}
+                      className="flex items-center justify-between gap-2 p-3 rounded-xl bg-surface-dark/70 border border-danger/25 text-xs font-mono"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-danger truncate">{entry.email}</div>
+                        <div className="text-[10px] text-text-muted truncate">{entry.reason}</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleUnblockEmail(entry.email)}
+                        className="shrink-0 px-2.5 py-1 rounded border border-white/15 bg-surface text-[10px] font-bold text-text hover:border-emerald-400 hover:text-emerald-400 transition"
+                      >
+                        Unblock
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -836,12 +1061,30 @@ export default function AdminConsolePage() {
 
         {/* TAB 7: AUDIT LOGS */}
         {activeTab === 'audit' && (
-          <div className="glass-panel p-6 rounded-2xl border border-white/10 space-y-6">
-            <div>
-              <h3 className="text-base font-bold text-text">System Security & Operations Audit Trail</h3>
-              <p className="text-xs text-text-muted">
-                Immutable security logs of administrative actions, role updates, and organizational overrides.
-              </p>
+          <div className="glass-panel p-5 sm:p-6 rounded-2xl border border-white/10 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-text">System Security &amp; Operations Audit Trail</h3>
+                <p className="text-xs text-text-muted">
+                  Immutable security logs of logins, registrations, moderation overrides, user deletions &amp; email blocks.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={auditFilter}
+                  onChange={(e) => setAuditFilter(e.target.value)}
+                  placeholder="Filter action or actor..."
+                  className="rounded-xl bg-surface border border-white/10 px-3 py-1.5 text-xs text-text focus:border-secondary focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={loadConsoleData}
+                  className="px-3 py-1.5 rounded-xl border border-white/15 bg-surface text-xs font-bold text-text hover:text-accent"
+                >
+                  Refresh
+                </button>
+              </div>
             </div>
 
             {auditLogs.length === 0 ? (
@@ -849,21 +1092,40 @@ export default function AdminConsolePage() {
                 No recent security audit logs found.
               </div>
             ) : (
-              <div className="divide-y divide-white/5 font-mono text-xs">
-                {auditLogs.map((log: any, idx: number) => (
-                  <div key={log._id || idx} className="py-3 flex items-center justify-between">
-                    <div>
-                      <span className="text-secondary font-bold">[{log.action || 'SECURITY_EVENT'}]</span>{' '}
-                      <span className="text-text">{log.details || log.message || 'Audit checkpoint'}</span>
-                      <div className="text-[10px] text-text-muted">
-                        Actor: {log.actor || 'SYSTEM'} • Target: {log.resource || 'CORE'}
+              <div className="divide-y divide-white/5 font-mono text-xs max-h-[540px] overflow-y-auto pr-1">
+                {auditLogs
+                  .filter((log: any) => {
+                    if (!auditFilter.trim()) return true;
+                    const q = auditFilter.trim().toLowerCase();
+                    return (
+                      String(log.action || '').toLowerCase().includes(q) ||
+                      String(log.actorUsername || log.actor || '').toLowerCase().includes(q) ||
+                      formatAuditDetails(log).toLowerCase().includes(q)
+                    );
+                  })
+                  .map((log: any, idx: number) => (
+                    <div
+                      key={log._id || idx}
+                      className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded bg-secondary/20 text-secondary font-bold text-[10px]">
+                            {String(log.action || 'SECURITY_EVENT')}
+                          </span>
+                          <span className="text-text break-words">{formatAuditDetails(log)}</span>
+                        </div>
+                        <div className="text-[10px] text-text-muted">
+                          Actor: {String(log.actorUsername || log.actor || 'SYSTEM')} &bull; Target:{' '}
+                          {String(log.resource || 'CORE')}
+                          {log.ipAddress ? ` • IP: ${String(log.ipAddress)}` : ''}
+                        </div>
                       </div>
+                      <span className="text-[10px] text-text-muted shrink-0">
+                        {log.createdAt ? new Date(log.createdAt).toLocaleString() : 'Recent'}
+                      </span>
                     </div>
-                    <span className="text-[10px] text-text-muted">
-                      {log.createdAt ? new Date(log.createdAt).toLocaleString() : 'Recent'}
-                    </span>
-                  </div>
-                ))}
+                  ))}
               </div>
             )}
           </div>
