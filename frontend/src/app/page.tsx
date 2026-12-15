@@ -365,7 +365,7 @@ export default function HomePage() {
                     <div className="min-w-0">
                       <div className="flex items-center space-x-1.5 text-[10px] font-mono font-bold text-accent uppercase tracking-widest">
                         <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-                        <span>SYSTEM ARCHITECT // ENG + GAME MODE</span>
+                        <span>SYSTEM ARCHITECT // FULL-STACK + 3D ENGINE</span>
                       </div>
                       <div className="font-display text-xs sm:text-sm font-black text-text truncate group-hover:text-accent transition-colors">
                         Md. Farhadul Islam &bull; Full-Stack Engineer

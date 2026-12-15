@@ -1,17 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import {
   Bell,
   X,
   Trophy,
-  Users,
   Shield,
-  Zap,
-  Check,
   Flame,
   CheckCircle2,
-  Trash2,
+  ArrowUpRight,
 } from 'lucide-react';
 
 export interface NotificationItem {
@@ -59,10 +58,16 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
 ];
 
 export default function NotificationCenter({ isOpen, onClose }: NotificationCenterProps) {
+  const router = useRouter();
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [mounted, setMounted] = useState(false);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!isOpen || !mounted || typeof document === 'undefined') return null;
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -96,13 +101,13 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+  const drawer = (
+    <div className="fixed inset-0 z-[100] overflow-hidden bg-black/65 backdrop-blur-sm">
       <div className="absolute inset-0" onClick={onClose} />
-      <div className="absolute inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md glass-panel bg-surface border-l border-white/10 shadow-2xl flex flex-col">
+      <div className="absolute inset-y-0 right-0 max-w-full flex pl-4 sm:pl-10">
+        <div className="w-[calc(100vw-1rem)] sm:w-screen max-w-md glass-panel bg-surface border-l border-white/10 shadow-2xl flex flex-col">
           {/* Header */}
-          <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between">
+          <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-white/10 flex items-center justify-between">
             <div className="flex items-center space-x-2.5">
               <div className="p-2 rounded-xl bg-primary/10 text-primary border border-primary/20">
                 <Bell className="h-5 w-5" />
@@ -115,7 +120,9 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
               </div>
             </div>
             <button
+              type="button"
               onClick={onClose}
+              aria-label="Close notifications"
               className="p-1.5 rounded-lg text-text-muted hover:text-text hover:bg-surface-light transition-colors"
             >
               <X className="h-5 w-5" />
@@ -123,9 +130,10 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
           </div>
 
           {/* Quick Filter Tabs */}
-          <div className="px-6 py-2.5 border-b border-white/5 flex items-center justify-between text-xs">
+          <div className="px-4 sm:px-6 py-2.5 border-b border-white/5 flex items-center justify-between text-xs">
             <div className="flex items-center space-x-2">
               <button
+                type="button"
                 onClick={() => setFilter('all')}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
                   filter === 'all' ? 'bg-primary/20 text-primary border border-primary/30' : 'text-text-muted hover:text-text'
@@ -134,6 +142,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                 All ({notifications.length})
               </button>
               <button
+                type="button"
                 onClick={() => setFilter('unread')}
                 className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
                   filter === 'unread' ? 'bg-accent/20 text-accent border border-accent/30' : 'text-text-muted hover:text-text'
@@ -146,6 +155,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
             <div className="flex items-center space-x-2">
               {unreadCount > 0 && (
                 <button
+                  type="button"
                   onClick={markAllRead}
                   className="text-[11px] text-accent hover:underline font-mono"
                 >
@@ -154,6 +164,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
               )}
               {notifications.length > 0 && (
                 <button
+                  type="button"
                   onClick={clearAll}
                   className="text-[11px] text-danger hover:underline font-mono"
                 >
@@ -164,7 +175,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
           </div>
 
           {/* Notification List */}
-          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3">
             {filtered.length === 0 ? (
               <div className="py-20 text-center text-xs text-text-muted space-y-2">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto opacity-70" />
@@ -174,10 +185,16 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
               filtered.map((item) => (
                 <div
                   key={item.id}
-                  onClick={() => toggleRead(item.id)}
+                  onClick={() => {
+                    toggleRead(item.id);
+                    if (item.actionUrl) {
+                      onClose();
+                      router.push(item.actionUrl);
+                    }
+                  }}
                   className={`p-4 rounded-xl border transition-all cursor-pointer ${
                     item.read
-                      ? 'bg-surface-light/40 border-white/5 opacity-70 hover:opacity-100'
+                      ? 'bg-surface-light/40 border-white/5 opacity-75 hover:opacity-100'
                       : 'bg-surface-light border-primary/30 shadow-sm'
                   }`}
                 >
@@ -194,9 +211,15 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                           )}
                         </div>
                         <p className="text-xs text-text-muted leading-relaxed">{item.message}</p>
-                        <span className="text-[10px] font-mono text-text-muted block pt-1">
-                          {item.timestamp}
-                        </span>
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[10px] font-mono text-text-muted">{item.timestamp}</span>
+                          {item.actionUrl && (
+                            <span className="inline-flex items-center space-x-0.5 text-[10px] font-mono font-bold text-accent">
+                              <span>Open</span>
+                              <ArrowUpRight className="h-3 w-3" />
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -208,5 +231,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
       </div>
     </div>
   );
+
+  return createPortal(drawer, document.body);
 }
 
